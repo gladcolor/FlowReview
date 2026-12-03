@@ -1,5 +1,9 @@
 # Algorithm Flow Review
 
+> [!NOTE]
+> This project is at a very initial stage and is still being developed.
+> Expect rough edges, and expect things to change.
+
 A VS Code extension that turns existing Python source into an interactive flow
 graph you can review: how the algorithm runs, which method choices it makes,
 what changed since you last agreed with it, and what evidence there is for each

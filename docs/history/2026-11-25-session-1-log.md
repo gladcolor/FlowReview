@@ -948,3 +948,10 @@ The answers: "Leave PLUMB data out" and "Session log only".
   tests were run there, without PLUMB data, before the push: 100 Python tests
   pass; of the 59 JS tests 49 pass and 10 skip (they need PLUMB's preview
   data); none fails.
+
+## 2026-12-03, later: a note on the README
+
+> add a note: this project is in an very initial stage, and still being developed
+
+Put under the title of `README.md`, as a note block, and pushed: it is meant
+for whoever opens the public repository.
