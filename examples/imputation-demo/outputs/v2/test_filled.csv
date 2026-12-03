@@ -1,0 +1,9 @@
+id,group,dose,response
+2,treated,1.25,33.8
+5,control,2.0,21.0
+8,treated,1.875,32.0
+11,control,1.5,24.6
+14,treated,2.25,21.0
+17,control,1.0,22.8
+20,treated,1.75,21.0
+23,control,2.5,21.0

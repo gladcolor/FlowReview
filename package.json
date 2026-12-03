@@ -1,0 +1,286 @@
+{
+  "name": "flow-review",
+  "displayName": "Algorithm Flow Review",
+  "description": "Turn existing Python source into an interactive, reviewable algorithm flow graph shared by people and AI assistants. Read-only on your code.",
+  "version": "0.1.0",
+  "publisher": "flowreview-local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Data Science",
+    "Other"
+  ],
+  "keywords": [
+    "flowchart",
+    "python",
+    "code review",
+    "algorithm",
+    "data flow",
+    "research"
+  ],
+  "icon": "media/icon.png",
+  "main": "./src/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Flow Review only parses source text and never runs project code, but it starts a Python interpreter to do so. In an untrusted workspace it uses the interpreter from your user settings only."
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": [
+    "onWebviewPanel:flowReview.canvas",
+    "onUri",
+    "workspaceContains:.flowreview-selftest.json"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "flowReview.generateFromFunction",
+        "title": "Generate Flow for Function at Cursor",
+        "category": "Flow Review",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "flowReview.generateFromFile",
+        "title": "Generate Flow for This Script",
+        "category": "Flow Review",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "flowReview.openFlow",
+        "title": "Open Flow…",
+        "category": "Flow Review",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "flowReview.refresh",
+        "title": "Re-analyze Source",
+        "category": "Flow Review",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "flowReview.confirmBaseline",
+        "title": "Confirm Current Flow as Baseline",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.importRun",
+        "title": "Import Run Record…",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.openReference",
+        "title": "Open Reference ([[fr:…]])",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.revealInFlow",
+        "title": "Reveal This Line in the Flow",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.exportJson",
+        "title": "Export Flow and Review Records as JSON",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.copyAiInstructions",
+        "title": "Copy Query Instructions for an AI Assistant",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.showStatus",
+        "title": "Show Review Status",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.overview",
+        "title": "Project Overview (Scan This Project)",
+        "category": "Flow Review",
+        "icon": "$(compass)"
+      },
+      {
+        "command": "flowReview.projectGraph",
+        "title": "Whole Project as One Graph",
+        "category": "Flow Review",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "flowReview.askAssistant",
+        "title": "Ask a Command-Line Assistant (Claude Code, Codex)…",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.refreshEntries",
+        "title": "Refresh",
+        "category": "Flow Review",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "flowReview.generateFromFunction",
+          "when": "editorLangId == python",
+          "group": "flowReview@1"
+        },
+        {
+          "command": "flowReview.generateFromFile",
+          "when": "editorLangId == python",
+          "group": "flowReview@2"
+        },
+        {
+          "command": "flowReview.revealInFlow",
+          "when": "editorLangId == python && flowReview.hasPanel",
+          "group": "flowReview@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "flowReview.generateFromFile",
+          "when": "resourceLangId == python",
+          "group": "flowReview@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "flowReview.generateFromFunction",
+          "when": "editorLangId == python",
+          "group": "navigation@90"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "flowReview.overview",
+          "when": "view == flowReview.entries",
+          "group": "navigation@0"
+        },
+        {
+          "command": "flowReview.projectGraph",
+          "when": "view == flowReview.entries",
+          "group": "navigation@1"
+        },
+        {
+          "command": "flowReview.refreshEntries",
+          "when": "view == flowReview.entries",
+          "group": "navigation"
+        },
+        {
+          "command": "flowReview.openFlow",
+          "when": "view == flowReview.entries",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "flowReview.refreshEntries",
+          "when": "false"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "flowReview",
+          "title": "Flow Review",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "flowReview": [
+        {
+          "id": "flowReview.entries",
+          "name": "Flows in This Workspace"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "flowReview.entries",
+        "contents": "No flow has been generated yet.\n\nScan the project to see where it starts, what it takes in, what it produces and what changes its behaviour. Your source is only read, never run or changed.\n\n[Scan This Project](command:flowReview.overview)\n\n[Whole Project as One Graph](command:flowReview.projectGraph)\n\nOr open a Python file, put the cursor in the function where your algorithm starts, and generate its flow.\n\n[Generate Flow for Function at Cursor](command:flowReview.generateFromFunction)"
+      }
+    ],
+    "configuration": {
+      "title": "Algorithm Flow Review",
+      "properties": {
+        "flowReview.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Python interpreter (3.9 or newer) used to *read* your source. Leave empty to use the Python extension's interpreter, then `python` on PATH. The analyzed project is never imported or executed, so this does not need the project's dependencies."
+        },
+        "flowReview.storeLocation": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Where flows, run records and review records are kept. Empty = `.flowreview` in the workspace folder (travels with the project and can be committed). Set an absolute path, or one starting with `${workspaceFolder}`, to keep it elsewhere."
+        },
+        "flowReview.userName": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Name recorded when you confirm a baseline or a review record. Empty = your Git user name, then your OS user name."
+        },
+        "flowReview.maxDepth": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 30,
+          "markdownDescription": "How many levels of project function calls below the entry are extracted."
+        },
+        "flowReview.groupByComments": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Group a paragraph of statements under its leading comment. Groups are an interpretation layer: they never change node identity, the diff, or the graph version."
+        },
+        "flowReview.refreshOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Re-analyze when a Python file in the workspace changes while a flow is open."
+        },
+        "flowReview.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-cn"
+          ],
+          "default": "auto",
+          "markdownDescription": "Language of the canvas. `auto` follows the VS Code display language."
+        },
+        "flowReview.assistant": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "claude",
+            "codex",
+            "custom"
+          ],
+          "enumDescriptions": [
+            "Ask each time",
+            "Claude Code (`claude` in a terminal)",
+            "Codex (`codex` in a terminal)",
+            "The command in flowReview.assistantCommand"
+          ],
+          "default": "ask",
+          "markdownDescription": "The command-line AI assistant that *Ask a Command-Line Assistant* starts in a terminal, after asking you. The assistant uses its own account and service; Flow Review sends nothing itself. What it adds is stored under its name and shown as AI inference."
+        },
+        "flowReview.assistantCommand": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Command line for `flowReview.assistant: custom`. `{task}` is replaced by the path of the task file, `{prompt}` by a one-line instruction to read it. Example: `mytool run {task}`."
+        }
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "local"
+  }
+}

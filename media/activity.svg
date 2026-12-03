@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c5c5c5" stroke-width="1.5" stroke-linejoin="round">
+  <!-- a spine with three steps; the middle one branches a data wire to the last -->
+  <rect x="3.5" y="2.5" width="11" height="4.5" rx="1"/>
+  <rect x="3.5" y="9.75" width="11" height="4.5" rx="1"/>
+  <rect x="3.5" y="17" width="11" height="4.5" rx="1"/>
+  <path d="M7 7v2.75M7 14.25V17" stroke-linecap="round"/>
+  <path d="M14.5 4.75h4a2 2 0 0 1 2 2v10.5a2 2 0 0 1-2 2h-4" stroke-linecap="round"/>
+  <path d="M16.6 17.4l-2.1 1.85 2.1 1.85" stroke-linecap="round"/>
+</svg>

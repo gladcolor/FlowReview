@@ -1,0 +1,9 @@
+{
+ "effect": 4.6,
+ "n_test": 8,
+ "n_train": 16,
+ "test_means": {
+  "control": 22.35,
+  "treated": 26.95
+ }
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!--
+  The project overview page without VS Code.
+
+    python -m http.server 8765          (from the repository root)
+    http://localhost:8765/tools/overview.html?data=plumb      or  ?data=demo
+    add &theme=light for the light theme, &lang=zh for Chinese
+
+  It loads the same media/ files the extension ships and stands in for the
+  extension host with the result of `overview` kept in tools/preview-data/
+  (regenerate with `python tools/make_preview_data.py`). Clicking an entry
+  goes to the canvas preview of that project; notes are kept only in the page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Review overview preview</title>
+<script>
+  window.FR_STAMP = Date.now();
+  document.write('<link rel="stylesheet" href="../media/style.css?v=' + window.FR_STAMP + '">');
+</script>
+<style>
+  html.vscode-light {
+    --vscode-editor-background: #ffffff; --vscode-editor-foreground: #1f1f1f;
+    --vscode-descriptionForeground: #616161; --vscode-editorWidget-background: #f3f3f3;
+    --vscode-sideBar-background: #f8f8f8; --vscode-editorWidget-border: #c8c8c8;
+    --vscode-panel-border: #e0e0e0; --vscode-input-background: #ffffff;
+    --vscode-input-foreground: #1f1f1f; --vscode-input-border: #cecece;
+    --vscode-button-secondaryBackground: #e5e5e5; --vscode-button-secondaryForeground: #1f1f1f;
+    --vscode-textLink-foreground: #005fb8; --vscode-textCodeBlock-background: #eeeeee;
+    --vscode-focusBorder: #005fb8; --vscode-button-background: #005fb8;
+  }
+</style>
+</head>
+<body class="vscode-dark overview-page">
+<div id="app"></div>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme') === 'light') {
+    document.documentElement.className = 'vscode-light';
+    document.body.className = 'vscode-light overview-page';
+  }
+  const name = (params.get('data') || 'plumb').replace(/[^a-z0-9_-]/gi, '');
+  let data = null;
+  const send = (msg) => window.postMessage(msg, '*');
+  const log = [];
+  window.FR_PREVIEW_LOG = log;
+  const show = () => send({ type: 'overview', data: data.overview, settings: Object.assign({}, data.settings, params.get('lang') ? { language: params.get('lang') } : {}) });
+  window.acquireVsCodeApi = function () {
+    return {
+      getState() { return null; },
+      setState() {},
+      postMessage(msg) {
+        log.push(msg);
+        if (msg.type === 'ready' || msg.type === 'rescan') {
+          fetch('preview-data/overview-' + name + '.json?v=' + Date.now()).then((r) => r.json()).then((d) => { data = d; show(); })
+            .catch((e) => { document.getElementById('app').textContent = 'Could not load preview-data/overview-' + name + '.json. Run: python tools/make_preview_data.py (' + e + ')'; });
+        } else if (msg.type === 'note') {
+          // kept in the page only: the preview has no store
+          data.overview.notes.push({ id: 'o_preview' + data.overview.notes.length, section: msg.section, subject: msg.subject || '', content: msg.content, author: 'human:preview', createdAt: new Date().toISOString() });
+          show();
+        } else if (msg.type === 'unnote') {
+          data.overview.notes = data.overview.notes.filter((n) => n.id !== msg.id);
+          show();
+        } else if (msg.type === 'openEntry') {
+          if (data.canvas && data.canvas.entry === msg.entry) location.href = 'preview.html?data=' + data.canvas.data + (params.get('lang') ? '&lang=' + params.get('lang') : '') + (params.get('theme') ? '&theme=' + params.get('theme') : '');
+          else document.title = 'would open the flow of ' + msg.entry;
+        }
+      },
+    };
+  };
+  for (const file of ['i18n', 'overview']) document.write('<script src="../media/' + file + '.js?v=' + window.FR_STAMP + '"><\/script>');
+})();
+</script>
+</body>
+</html>

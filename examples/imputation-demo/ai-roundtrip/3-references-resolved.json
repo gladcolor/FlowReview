@@ -1,0 +1,65 @@
+[
+ {
+  "reference": "[[fr:node:n_f4db9a1227@g_a891d9494ab2]]",
+  "status": "ok",
+  "opens": "column_median",
+  "at": "analysis/impute.py:28",
+  "message": null
+ },
+ {
+  "reference": "[[fr:node:n_f4db9a1227@g_f5215bf502a6]]",
+  "status": "stale",
+  "opens": "column_median",
+  "at": "analysis/impute.py:28",
+  "message": "refers to historical graph g_f5215bf502a6; the node still exists in the current graph g_a891d9494ab2 but its implementation has changed"
+ },
+ {
+  "reference": "[[fr:node:n_6a10b92595@g_a891d9494ab2]]",
+  "status": "ok",
+  "opens": "impute_missing(train, test, columns)",
+  "at": "analysis/impute.py:24",
+  "message": null
+ },
+ {
+  "reference": "[[fr:run:r_demo_v1]]",
+  "status": "ok",
+  "opens": "v1 baseline: median from the training set",
+  "at": "",
+  "message": null
+ },
+ {
+  "reference": "[[fr:run:r_demo_v2]]",
+  "status": "ok",
+  "opens": "v2 new version: median from all rows",
+  "at": "",
+  "message": null
+ },
+ {
+  "reference": "[[fr:obs:r_demo_v2/n_f4db9a1227]]",
+  "status": "ok",
+  "opens": "v2 new version: median from all rows",
+  "at": "",
+  "message": null
+ },
+ {
+  "reference": "[[fr:node:n_2725bd3226@g_a891d9494ab2]]",
+  "status": "ok",
+  "opens": "observed = [row[column] for row in rows if row[column] is not None]",
+  "at": "analysis/impute.py:8",
+  "message": null
+ },
+ {
+  "reference": "[[fr:node:n_fed016029f@g_a891d9494ab2]]",
+  "status": "ok",
+  "opens": "fill",
+  "at": "analysis/impute.py:29",
+  "message": null
+ },
+ {
+  "reference": "[[fr:node:n_60202d9ff4@g_a891d9494ab2]]",
+  "status": "ok",
+  "opens": "fill",
+  "at": "analysis/impute.py:30",
+  "message": null
+ }
+]

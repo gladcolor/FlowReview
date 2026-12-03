@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<!--
+  Canvas preview without VS Code.
+
+    python -m http.server 8765          (from the repository root)
+    http://localhost:8765/tools/preview.html?data=demo        or  ?data=plumb
+    add &theme=light for the light theme, &lang=zh for Chinese
+
+  A picture can be asked for by its address, which is what
+  tools/preview_shot.py does to take pictures without a person at the mouse:
+    &flow=bundle|all|selection|off   how the data flow is drawn
+    &level=1..4                      everything open down to that level
+    &view=net|rows|outline
+    &select=<label of a step>        that step selected
+    &fresh=1                         forget what this tab remembered
+
+  It loads the same media/ files the extension ships and stands in for the
+  extension host with precomputed data from tools/preview-data/ (regenerate
+  with `python tools/make_preview_data.py`). Actions that need the host
+  (saving records, importing runs) only show what they would have sent.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Review preview</title>
+<script>
+  // always load the current media/ files: a plain file server would otherwise serve cached ones
+  window.FR_STAMP = Date.now();
+  document.write('<link rel="stylesheet" href="../media/style.css?v=' + window.FR_STAMP + '">');
+</script>
+<style>
+  /* stand-ins for the VS Code theme variables */
+  html.vscode-light {
+    --vscode-editor-background: #ffffff; --vscode-editor-foreground: #1f1f1f;
+    --vscode-descriptionForeground: #616161; --vscode-editorWidget-background: #f3f3f3;
+    --vscode-sideBar-background: #f8f8f8; --vscode-editorWidget-border: #c8c8c8;
+    --vscode-panel-border: #e0e0e0; --vscode-input-background: #ffffff;
+    --vscode-input-foreground: #1f1f1f; --vscode-input-border: #cecece;
+    --vscode-button-secondaryBackground: #e5e5e5; --vscode-button-secondaryForeground: #1f1f1f;
+    --vscode-textLink-foreground: #005fb8; --vscode-textCodeBlock-background: #eeeeee;
+    --vscode-focusBorder: #005fb8; --vscode-button-background: #005fb8;
+  }
+</style>
+</head>
+<body class="vscode-dark">
+<div id="app"></div>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme') === 'light') {
+    // VS Code sets its theme variables on <html> and the theme class on <body>
+    document.documentElement.className = 'vscode-light';
+    document.body.className = 'vscode-light';
+  }
+  const name = (params.get('data') || 'demo').replace(/[^a-z0-9_-]/gi, '');
+  let data = null;
+  let store = null;
+  let current = null;
+  const send = (msg) => window.postMessage(msg, '*');
+  const log = [];
+  window.FR_PREVIEW_LOG = log;
+
+  function bundleMessage(d, focus) {
+    const settings = Object.assign({}, d.settings || data.settings);
+    if (params.get('lang')) settings.language = params.get('lang');
+    if (!focus && params.get('select')) {
+      const node = d.bundle.snapshot.nodes.find((n) => n.label === params.get('select'));
+      if (node) focus = { nodeId: node.id };
+    }
+    return { type: 'bundle', bundle: d.bundle, settings, focus: focus || null, failure: null, analysis: null };
+  }
+
+  /** What the address asks for, laid over what this tab remembered. */
+  function asked(saved) {
+    const over = {};
+    if (params.get('flow')) {
+      over.wires = params.get('flow');
+      over.wv = 2;
+    }
+    if (params.get('level')) over.level = Number(params.get('level')) || null;
+    if (params.get('view')) over.layout = params.get('view');
+    if (!Object.keys(over).length) return saved;
+    // an asked-for level is the whole answer to what is open
+    if ('level' in over) Object.assign(over, { expanded: [], collapsed: [], focus: null, trail: [] });
+    return Object.assign({}, saved || {}, over);
+  }
+  if (params.get('fresh')) try { sessionStorage.removeItem('fr-preview-' + name); } catch (e) { /* ignore */ }
+
+  window.acquireVsCodeApi = function () {
+    return {
+      getState() { try { return asked(JSON.parse(sessionStorage.getItem('fr-preview-' + name) || 'null')); } catch (e) { return asked(null); } },
+      setState(s) { store = s; try { sessionStorage.setItem('fr-preview-' + name, JSON.stringify(s)); } catch (e) { /* ignore */ } },
+      postMessage(msg) {
+        log.push(msg);
+        const ready = () => { if (data) { current = data; send(bundleMessage(data)); } };
+        switch (msg.type) {
+          case 'ready':
+            fetch('preview-data/' + name + '.json?v=' + window.FR_STAMP).then((r) => r.json()).then((d) => { data = d; ready(); })
+              .catch((e) => { document.getElementById('app').textContent = 'Could not load preview-data/' + name + '.json. Run: python tools/make_preview_data.py (' + e + ')'; });
+            break;
+          case 'overlay':
+            if (current.overlays && current.overlays[msg.runId]) send({ type: 'overlay', overlay: current.overlays[msg.runId], requestId: msg.requestId });
+            break;
+          case 'compareRuns':
+            if (data.comparison) send({ type: 'comparison', comparison: data.comparison });
+            break;
+          case 'buildContext':
+            if (data.context) send({ type: 'context', context: data.context, requestId: msg.requestId });
+            break;
+          case 'resolveRefs': {
+            const re = /\[\[fr:(node|edge|graph|run|obs|review|exp):([A-Za-z0-9_\-./]+?)(?:@(g_[0-9a-f]{6,64}))?(?:\|([^\]\n]{0,200}))?\]\]/g;
+            const out = [];
+            let m;
+            while ((m = re.exec(msg.text || '')) !== null) {
+              const known = m[1] !== 'node' || current.bundle.snapshot.nodes.some((n) => n.id === m[2]);
+              const stale = m[3] && m[3] !== current.bundle.graphVersion;
+              out.push({ status: known ? (stale ? 'stale' : 'ok') : 'missing', ref: { type: m[1], id: m[2], graphVersion: m[3] || null, label: m[4] || null }, message: known ? null : 'not in this graph' });
+            }
+            send({ type: 'refs', references: out, requestId: msg.requestId });
+            break;
+          }
+          case 'openVersion': {
+            const v = msg.graphVersion && data.versions ? data.versions[msg.graphVersion] : null;
+            current = v || data;
+            send(bundleMessage(current, msg.focus));
+            break;
+          }
+          case 'openRef': {
+            const m = /^\[\[fr:(node|obs|graph|run):([^@\]|]+)(?:@(g_[0-9a-f]+))?/.exec(msg.token);
+            const g = m && (m[3] || (m[1] === 'graph' ? m[2] : null));
+            if (g && data.versions && data.versions[g]) {
+              current = data.versions[g];
+              send(bundleMessage(current, m[1] === 'node' ? { nodeId: m[2], status: 'stale', message: 'refers to historical graph ' + g } : null));
+            } else send({ type: 'notice', text: 'preview: would open ' + msg.token });
+            break;
+          }
+          case 'copy':
+            if (navigator.clipboard) navigator.clipboard.writeText(msg.text || '').catch(() => {});
+            send({ type: 'notice', text: 'Copied to the clipboard.' });
+            break;
+          case 'preview': {
+            // image previews of a run: precomputed in the data file as "<run>/<key>" -> base64 PNG
+            const pic = data.previews && data.previews[msg.runId + '/' + msg.key];
+            send({ type: 'preview', runId: msg.runId, key: msg.key, uri: pic ? 'data:image/png;base64,' + pic : undefined, error: pic ? undefined : 'not in the preview data' });
+            break;
+          }
+          case 'state':
+            break;
+          default:
+            send({ type: 'notice', text: 'preview: "' + msg.type + '" needs the extension host' });
+        }
+      },
+    };
+  };
+})();
+</script>
+<script>
+  for (const name of ['i18n', 'layout', 'view', 'values', 'graph', 'net', 'canvas', 'details', 'dock', 'main']) {
+    document.write('<script src="../media/' + name + '.js?v=' + window.FR_STAMP + '"><\/script>');
+  }
+</script>
+</body>
+</html>

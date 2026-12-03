@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys; d=os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(); sys.argv=['export_history.py','--hook']; runpy.run_path(os.path.join(d,'tools','export_history.py'), run_name='__main__')\"",
+            "timeout": 60,
+            "statusMessage": "Saving conversation history to docs/history"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys; d=os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(); sys.argv=['export_history.py','--hook']; runpy.run_path(os.path.join(d,'tools','export_history.py'), run_name='__main__')\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

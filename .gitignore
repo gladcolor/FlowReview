@@ -1,0 +1,40 @@
+# generated
+__pycache__/
+*.pyc
+dist/
+
+# complete conversation transcripts: kept in the folder, not in Git
+# (local paths and account details; the Markdown renderings beside them are scrubbed)
+docs/history/raw/
+
+# stores created by trying the extension on the examples
+examples/*/project/.flowreview/
+examples/dynamic-calls/.flowreview/
+examples/dynamic-calls/EXECUTED_PROOF.txt
+examples/imputation-demo/project/outputs/
+
+# editor / OS
+.vscode-test/
+Thumbs.db
+.DS_Store
+
+# scratch workspace of tools/run_integration.py
+.selftest/
+
+# --- kept in the working folder, not published (decided by the owner, 2026-12-03) ---
+# PLUMB is a private repository. Everything taken from it stays out: the review
+# store (graph snapshots hold the text of its code), the notes on it, the
+# preview data and the pictures made from it.
+examples/plumb/
+tools/preview-data/plumb.json
+tools/preview-data/plumb-project.json
+tools/preview-data/overview-plumb.json
+docs/screenshots/plumb/
+
+# Of the conversation history only the session logs are published. The full
+# renderings, their index and the raw transcripts stay here.
+docs/history/*
+!docs/history/*-log.md
+
+# personal settings of the assistant
+.claude/settings.local.json

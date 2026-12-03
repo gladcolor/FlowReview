@@ -1,0 +1,1456 @@
+{
+ "schema": "flowreview.run/1",
+ "runId": "r_demo_v2",
+ "label": "v2 new version: median from all rows",
+ "graphVersion": "g_a891d9494ab2",
+ "entry": {
+  "key": "run_analysis.py::main",
+  "file": "run_analysis.py",
+  "qualname": "main"
+ },
+ "codeVersion": {
+  "kind": "content",
+  "contentDigest": "f377836f832ee3a4",
+  "files": 5
+ },
+ "startedAt": "2026-11-25T23:51:27+00:00",
+ "durationMs": 56.829,
+ "status": "ok",
+ "inputs": {
+  "data": {
+   "path": "data/measurements.csv",
+   "bytes": 474,
+   "digest": "sha256:cf380806d6c29c13b28c3ea242ac2ad7"
+  }
+ },
+ "params": {
+  "data_path": "data/measurements.csv",
+  "out_dir": "../outputs/v2"
+ },
+ "environment": {
+  "python": "3.11.9",
+  "implementation": "CPython",
+  "platform": "Windows-10-10.0.26100-SP0"
+ },
+ "coverage": {
+  "mode": "line-trace",
+  "files": [
+   "analysis/impute.py",
+   "analysis/io.py",
+   "analysis/split.py",
+   "analysis/stats.py",
+   "run_analysis.py"
+  ],
+  "note": "main thread only; values are summaries, not copies"
+ },
+ "observations": [
+  {
+   "node": "n_7bab773e84",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 1,
+   "doneSeq": 136,
+   "durationMs": 45.33,
+   "outputs": {
+    "<return>": {
+     "type": "dict",
+     "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.35, 'treated': 26.95}, 'effect': 4.6}",
+     "len": 4,
+     "digest": "sha256:08c7346dc26739d66f173719c646d8c5"
+    }
+   }
+  },
+  {
+   "node": "n_fe64caaf4b",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 2,
+   "doneSeq": 23,
+   "durationMs": 12.94,
+   "outputs": {
+    "rows": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'respon…",
+     "len": 24,
+     "digest": "sha256:bfc8e1cd6f1ec3a630c9062a06d91038"
+    }
+   }
+  },
+  {
+   "node": "n_87a5a05d58",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 3,
+   "doneSeq": 22,
+   "durationMs": 12.617,
+   "outputs": {
+    "<return>": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'respon…",
+     "len": 24,
+     "digest": "sha256:bfc8e1cd6f1ec3a630c9062a06d91038"
+    }
+   }
+  },
+  {
+   "node": "n_0b73639446",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 4,
+   "doneSeq": 5,
+   "durationMs": 0.002,
+   "outputs": {
+    "rows": {
+     "type": "list",
+     "repr": "[]",
+     "len": 0,
+     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+    }
+   }
+  },
+  {
+   "node": "n_ea94a87907",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 6,
+   "doneSeq": 7,
+   "durationMs": 0.424,
+   "outputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='data/measurements.csv' mode='r' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   },
+   "lastOutputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='data/measurements.csv' mode='r' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   }
+  },
+  {
+   "node": "n_67ed5c5f11",
+   "status": "ok",
+   "count": 25,
+   "firstSeq": 8,
+   "doneSeq": 9,
+   "durationMs": 11.178,
+   "outputs": {
+    "raw": {
+     "type": "dict",
+     "repr": "{'id': '1', 'group': 'control', 'dose': '1.0', 'response': '12.0'}",
+     "len": 4,
+     "digest": "sha256:01c63c0de699acb11ac54f5daa66ea51"
+    }
+   },
+   "lastOutputs": {
+    "raw": {
+     "type": "dict",
+     "repr": "{'id': '3', 'group': 'control', 'dose': '1.5', 'response': ''}",
+     "len": 4,
+     "digest": "sha256:6a052db8be707f94ca42cfdff75e7692"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_364bf3a060",
+   "status": "ok",
+   "count": 24,
+   "firstSeq": 10,
+   "doneSeq": 11,
+   "durationMs": 0.051,
+   "outputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 1, 'group': 'control'}",
+     "len": 2,
+     "digest": "sha256:766e5719f4efeae09749f0c4f984f7c9"
+    }
+   },
+   "lastOutputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 3, 'group': 'control'}",
+     "len": 2,
+     "digest": "sha256:f95bb8180fb902a19a41b3aef8d66e8a"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_7c14d7bec5",
+   "status": "ok",
+   "count": 72,
+   "firstSeq": 12,
+   "doneSeq": 13,
+   "durationMs": 0.053,
+   "outputs": {
+    "column": {
+     "type": "str",
+     "repr": "'dose'",
+     "len": 4,
+     "digest": "sha256:20665fbdad794a291579fbffff994b0c"
+    }
+   },
+   "lastOutputs": {
+    "column": {
+     "type": "str",
+     "repr": "'response'",
+     "len": 8,
+     "digest": "sha256:9dcc111558f95933f3be909470e0aaf3"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_1056ce7bbe",
+   "status": "ok",
+   "count": 48,
+   "firstSeq": 14,
+   "doneSeq": 15,
+   "durationMs": 0.05,
+   "outputs": {
+    "text": {
+     "type": "str",
+     "repr": "'1.0'",
+     "len": 3,
+     "digest": "sha256:3512857e0999bbc49b223ab089ac9627"
+    }
+   },
+   "lastOutputs": {
+    "text": {
+     "type": "str",
+     "repr": "'1.25'",
+     "len": 4,
+     "digest": "sha256:18eabd869e5312ac8f45d31052d6b6a7"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_99cccecc32",
+   "status": "ok",
+   "count": 48,
+   "firstSeq": 16,
+   "doneSeq": 17,
+   "durationMs": 0.058,
+   "outputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 1, 'group': 'control', 'dose': 1.0}",
+     "len": 3,
+     "digest": "sha256:0a1b3f2c372a3a64a6ff49d2a00b4c1a"
+    }
+   },
+   "lastOutputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 2, 'group': 'treated', 'dose': 1.25}",
+     "len": 3,
+     "digest": "sha256:81dd5969119db2a01bba62edc1cb0ed3"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_3ecdf1877a",
+   "status": "ok",
+   "count": 24,
+   "firstSeq": 18,
+   "doneSeq": 19,
+   "durationMs": 0.021,
+   "outputs": {
+    "rows": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}]",
+     "len": 1,
+     "digest": "sha256:8d60cadd2f08119d517a791a77641d1c"
+    }
+   },
+   "lastOutputs": {
+    "rows": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}]",
+     "len": 3,
+     "digest": "sha256:bbb705aa8f6a4cde842b80701e9a6de5"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_cf14fe15f1",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 20,
+   "doneSeq": 21,
+   "durationMs": 0.003,
+   "outputs": {
+    "<return>": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'respon…",
+     "len": 24,
+     "digest": "sha256:bfc8e1cd6f1ec3a630c9062a06d91038"
+    }
+   }
+  },
+  {
+   "node": "n_ab5fe6a026",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 24,
+   "doneSeq": 39,
+   "durationMs": 0.868,
+   "outputs": {
+    "train": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
+     "len": 16,
+     "digest": "sha256:177b317e66010fdc99955be3c02e7250"
+    },
+    "test": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': None}, {'id': 8, 'group': 'treated', 'dose': None, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'respo…",
+     "len": 8,
+     "digest": "sha256:35e99919cf71853b6abd90e8c1accda8"
+    }
+   }
+  },
+  {
+   "node": "n_cc56d0e2fd",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 25,
+   "doneSeq": 38,
+   "durationMs": 0.504,
+   "outputs": {
+    "<return>": {
+     "type": "tuple",
+     "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
+     "len": 2,
+     "digest": "sha256:eec0804a212d86d1422ec19dfcaec183"
+    }
+   }
+  },
+  {
+   "node": "n_58cedc7c11",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 26,
+   "doneSeq": 27,
+   "durationMs": 0.001,
+   "outputs": {
+    "train": {
+     "type": "list",
+     "repr": "[]",
+     "len": 0,
+     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+    },
+    "test": {
+     "type": "list",
+     "repr": "[]",
+     "len": 0,
+     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+    }
+   }
+  },
+  {
+   "node": "n_dbc83b87a3",
+   "status": "ok",
+   "count": 25,
+   "firstSeq": 28,
+   "doneSeq": 29,
+   "durationMs": 0.022,
+   "outputs": {
+    "index": {
+     "type": "int",
+     "repr": "0",
+     "digest": "sha256:aa63c0ef247fa516c2620ee094ae8feb"
+    },
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}",
+     "len": 4,
+     "digest": "sha256:6fa520accb55c720da5e00c201c6990a"
+    }
+   },
+   "lastOutputs": {
+    "index": {
+     "type": "int",
+     "repr": "2",
+     "digest": "sha256:7ac29efe6979ab4c1f424f2d2719cec0"
+    },
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}",
+     "len": 4,
+     "digest": "sha256:d18e7be2e2dbb0230408e094a8f42e96"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_6c203407f7",
+   "status": "ok",
+   "count": 24,
+   "firstSeq": 30,
+   "doneSeq": 31,
+   "durationMs": 0.019,
+   "outputs": {},
+   "lastOutputs": {},
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_9197ff6b67",
+   "status": "ok",
+   "derived": true,
+   "count": 16,
+   "firstSeq": 32,
+   "doneSeq": 33,
+   "durationMs": 0.013,
+   "outputs": {}
+  },
+  {
+   "node": "n_fceafff478",
+   "status": "ok",
+   "count": 16,
+   "firstSeq": 32,
+   "doneSeq": 33,
+   "durationMs": 0.013,
+   "outputs": {
+    "train": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}]",
+     "len": 1,
+     "digest": "sha256:8d60cadd2f08119d517a791a77641d1c"
+    }
+   },
+   "lastOutputs": {
+    "train": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}]",
+     "len": 3,
+     "digest": "sha256:a0531e9cc1c1483b333b7a1d1d5ec471"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_87519795fd",
+   "status": "ok",
+   "derived": true,
+   "count": 8,
+   "firstSeq": 34,
+   "doneSeq": 35,
+   "durationMs": 0.006,
+   "outputs": {}
+  },
+  {
+   "node": "n_75aa9b54e5",
+   "status": "ok",
+   "count": 8,
+   "firstSeq": 34,
+   "doneSeq": 35,
+   "durationMs": 0.006,
+   "outputs": {
+    "test": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}]",
+     "len": 1,
+     "digest": "sha256:d1a09b253ae672df8b97038bebf7397e"
+    }
+   },
+   "lastOutputs": {
+    "test": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': None}, {'id': 8, 'group': 'treated', 'dose': None, 'response': 32.0}]",
+     "len": 3,
+     "digest": "sha256:1dff712f4b0d77c6dbc813e43e5510e2"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_b1a2652674",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 36,
+   "doneSeq": 37,
+   "durationMs": 0.001,
+   "outputs": {
+    "<return>": {
+     "type": "tuple",
+     "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
+     "len": 2,
+     "digest": "sha256:eec0804a212d86d1422ec19dfcaec183"
+    }
+   }
+  },
+  {
+   "node": "n_5e84bc6a54",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 40,
+   "doneSeq": 79,
+   "durationMs": 2.599,
+   "outputs": {
+    "train_filled": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
+     "len": 16,
+     "digest": "sha256:ccef9e708bb4f5f6d40e9343e44cdc9c"
+    },
+    "test_filled": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 21.0}, {'id': 8, 'group': 'treated', 'dose': 1.875, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'resp…",
+     "len": 8,
+     "digest": "sha256:5b6c5662fbf9a29fdce1e6867b52eaac"
+    },
+    "medians": {
+     "type": "dict",
+     "repr": "{'dose': 1.875, 'response': 21.0}",
+     "len": 2,
+     "digest": "sha256:c9d31d4361b53fc7041713140e40734b"
+    }
+   }
+  },
+  {
+   "node": "n_6a10b92595",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 41,
+   "doneSeq": 78,
+   "durationMs": 2.275,
+   "outputs": {
+    "<return>": {
+     "type": "tuple",
+     "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
+     "len": 3,
+     "digest": "sha256:086da65c3590485e67de95593ba19fef"
+    }
+   }
+  },
+  {
+   "node": "n_29e1cd8824",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 42,
+   "doneSeq": 43,
+   "durationMs": 0.001,
+   "outputs": {
+    "medians": {
+     "type": "dict",
+     "repr": "{}",
+     "len": 0,
+     "digest": "sha256:44136fa355b3678a1146ad16f7e8649e"
+    }
+   }
+  },
+  {
+   "node": "n_12b6f28d34",
+   "status": "ok",
+   "count": 3,
+   "firstSeq": 44,
+   "doneSeq": 45,
+   "durationMs": 0.005,
+   "outputs": {
+    "column": {
+     "type": "str",
+     "repr": "'dose'",
+     "len": 4,
+     "digest": "sha256:20665fbdad794a291579fbffff994b0c"
+    }
+   },
+   "lastOutputs": {
+    "column": {
+     "type": "str",
+     "repr": "'response'",
+     "len": 8,
+     "digest": "sha256:9dcc111558f95933f3be909470e0aaf3"
+    }
+   }
+  },
+  {
+   "node": "n_f4db9a1227",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 46,
+   "doneSeq": 53,
+   "durationMs": 0.684,
+   "outputs": {
+    "medians": {
+     "type": "dict",
+     "repr": "{'dose': 1.875}",
+     "len": 1,
+     "digest": "sha256:2f5feb545d7ac55530dc77c05b687f03"
+    }
+   },
+   "lastOutputs": {
+    "medians": {
+     "type": "dict",
+     "repr": "{'dose': 1.875, 'response': 21.0}",
+     "len": 2,
+     "digest": "sha256:c9d31d4361b53fc7041713140e40734b"
+    }
+   }
+  },
+  {
+   "node": "n_ca774bc749",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 47,
+   "doneSeq": 52,
+   "durationMs": 0.453,
+   "outputs": {
+    "<return>": {
+     "type": "float",
+     "repr": "1.875",
+     "digest": "sha256:f92b8274d6e56c7a863d3fa383fea704"
+    }
+   },
+   "lastOutputs": {
+    "<return>": {
+     "type": "float",
+     "repr": "21.0",
+     "digest": "sha256:b3f2610e9b5c1dc95fb4f9ac86941719"
+    }
+   }
+  },
+  {
+   "node": "n_2725bd3226",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 48,
+   "doneSeq": 49,
+   "durationMs": 0.02,
+   "outputs": {
+    "observed": {
+     "type": "list",
+     "repr": "[1.0, 1.5, 1.75, 2.25, 2.5, 1.0, 1.25, 2.0, 2.5, 2.75, 1.25, 1.5, 2.0, 2.25, 2.75, 1.25, 2.0, 1.5, 2.25, 1.0, 1.75, 2.5]",
+     "len": 22,
+     "digest": "sha256:a64f3cea48cdefd00b18515db5a72ef3"
+    }
+   },
+   "lastOutputs": {
+    "observed": {
+     "type": "list",
+     "repr": "[12.0, 27.5, 20.3, 20.1, 12.9, 18.5, 18.3, 21.0, 26.6, 16.5, 19.2, 22.1, 24.8, 33.8, 32.0, 24.6, 22.8, 21.0]",
+     "len": 18,
+     "digest": "sha256:b2d367e3d48b6d19e533daced214bcb4"
+    }
+   }
+  },
+  {
+   "node": "n_b1fff3fa88",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 50,
+   "doneSeq": 51,
+   "durationMs": 0.326,
+   "outputs": {
+    "<return>": {
+     "type": "float",
+     "repr": "1.875",
+     "digest": "sha256:f92b8274d6e56c7a863d3fa383fea704"
+    }
+   },
+   "lastOutputs": {
+    "<return>": {
+     "type": "float",
+     "repr": "21.0",
+     "digest": "sha256:b3f2610e9b5c1dc95fb4f9ac86941719"
+    }
+   }
+  },
+  {
+   "node": "n_fed016029f",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 54,
+   "doneSeq": 73,
+   "durationMs": 0.777,
+   "outputs": {
+    "train_filled": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
+     "len": 16,
+     "digest": "sha256:ccef9e708bb4f5f6d40e9343e44cdc9c"
+    }
+   }
+  },
+  {
+   "node": "n_68b2e06a00",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 55,
+   "doneSeq": 72,
+   "durationMs": 0.714,
+   "outputs": {
+    "<return>": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
+     "len": 16,
+     "digest": "sha256:ccef9e708bb4f5f6d40e9343e44cdc9c"
+    }
+   },
+   "lastOutputs": {
+    "<return>": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 21.0}, {'id': 8, 'group': 'treated', 'dose': 1.875, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'resp…",
+     "len": 8,
+     "digest": "sha256:5b6c5662fbf9a29fdce1e6867b52eaac"
+    }
+   }
+  },
+  {
+   "node": "n_f6b6628e58",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 56,
+   "doneSeq": 57,
+   "durationMs": 0.002,
+   "outputs": {
+    "filled": {
+     "type": "list",
+     "repr": "[]",
+     "len": 0,
+     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+    }
+   },
+   "lastOutputs": {
+    "filled": {
+     "type": "list",
+     "repr": "[]",
+     "len": 0,
+     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+    }
+   }
+  },
+  {
+   "node": "n_74d5c84e90",
+   "status": "ok",
+   "count": 26,
+   "firstSeq": 58,
+   "doneSeq": 59,
+   "durationMs": 0.019,
+   "outputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}",
+     "len": 4,
+     "digest": "sha256:6fa520accb55c720da5e00c201c6990a"
+    }
+   },
+   "lastOutputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}",
+     "len": 4,
+     "digest": "sha256:e0ad8eb535bb444d4493b10413010929"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_3c93bb8536",
+   "status": "ok",
+   "count": 24,
+   "firstSeq": 60,
+   "doneSeq": 61,
+   "durationMs": 0.022,
+   "outputs": {
+    "new": {
+     "type": "dict",
+     "repr": "{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}",
+     "len": 4,
+     "digest": "sha256:6fa520accb55c720da5e00c201c6990a"
+    }
+   },
+   "lastOutputs": {
+    "new": {
+     "type": "dict",
+     "repr": "{'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}",
+     "len": 4,
+     "digest": "sha256:e0ad8eb535bb444d4493b10413010929"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_616027bbc8",
+   "status": "ok",
+   "count": 72,
+   "firstSeq": 62,
+   "doneSeq": 63,
+   "durationMs": 0.053,
+   "outputs": {
+    "column": {
+     "type": "str",
+     "repr": "'dose'",
+     "len": 4,
+     "digest": "sha256:20665fbdad794a291579fbffff994b0c"
+    },
+    "value": {
+     "type": "float",
+     "repr": "1.875",
+     "digest": "sha256:f92b8274d6e56c7a863d3fa383fea704"
+    }
+   },
+   "lastOutputs": {
+    "column": {
+     "type": "str",
+     "repr": "'response'",
+     "len": 8,
+     "digest": "sha256:9dcc111558f95933f3be909470e0aaf3"
+    },
+    "value": {
+     "type": "float",
+     "repr": "21.0",
+     "digest": "sha256:b3f2610e9b5c1dc95fb4f9ac86941719"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_d19365d47b",
+   "status": "ok",
+   "count": 48,
+   "firstSeq": 64,
+   "doneSeq": 65,
+   "durationMs": 0.031,
+   "outputs": {},
+   "lastOutputs": {},
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_75994f9960",
+   "status": "ok",
+   "count": 24,
+   "firstSeq": 66,
+   "doneSeq": 67,
+   "durationMs": 0.018,
+   "outputs": {
+    "filled": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}]",
+     "len": 1,
+     "digest": "sha256:8d60cadd2f08119d517a791a77641d1c"
+    }
+   },
+   "lastOutputs": {
+    "filled": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}]",
+     "len": 3,
+     "digest": "sha256:696bc7a5eb80a971468c33b7e41e8440"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_728553ff5c",
+   "status": "ok",
+   "derived": true,
+   "count": 8,
+   "firstSeq": 68,
+   "doneSeq": 69,
+   "durationMs": 0.005,
+   "outputs": {}
+  },
+  {
+   "node": "n_c54b63e0e1",
+   "status": "ok",
+   "count": 8,
+   "firstSeq": 68,
+   "doneSeq": 69,
+   "durationMs": 0.005,
+   "outputs": {
+    "new": {
+     "type": "dict",
+     "repr": "{'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}",
+     "len": 4,
+     "digest": "sha256:cd1e11275db7dd189961d2586697f82d"
+    }
+   },
+   "lastOutputs": {
+    "new": {
+     "type": "dict",
+     "repr": "{'id': 12, 'group': 'treated', 'dose': 1.875, 'response': 18.5}",
+     "len": 4,
+     "digest": "sha256:91703c317c91641311fbc8a3c0525f6c"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_06794815c5",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 70,
+   "doneSeq": 71,
+   "durationMs": 0.002,
+   "outputs": {
+    "<return>": {
+     "type": "list",
+     "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
+     "len": 16,
+     "digest": "sha256:ccef9e708bb4f5f6d40e9343e44cdc9c"
+    }
+   },
+   "lastOutputs": {
+    "<return>": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 21.0}, {'id': 8, 'group': 'treated', 'dose': 1.875, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'resp…",
+     "len": 8,
+     "digest": "sha256:5b6c5662fbf9a29fdce1e6867b52eaac"
+    }
+   }
+  },
+  {
+   "node": "n_60202d9ff4",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 74,
+   "doneSeq": 75,
+   "durationMs": 0.357,
+   "outputs": {
+    "test_filled": {
+     "type": "list",
+     "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 21.0}, {'id': 8, 'group': 'treated', 'dose': 1.875, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'resp…",
+     "len": 8,
+     "digest": "sha256:5b6c5662fbf9a29fdce1e6867b52eaac"
+    }
+   }
+  },
+  {
+   "node": "n_bd7137443e",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 76,
+   "doneSeq": 77,
+   "durationMs": 0.002,
+   "outputs": {
+    "<return>": {
+     "type": "tuple",
+     "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 21.0}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
+     "len": 3,
+     "digest": "sha256:086da65c3590485e67de95593ba19fef"
+    }
+   }
+  },
+  {
+   "node": "n_f804a430ee",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 80,
+   "doneSeq": 103,
+   "durationMs": 0.55,
+   "outputs": {
+    "result": {
+     "type": "dict",
+     "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.35, 'treated': 26.95}, 'effect': 4.6}",
+     "len": 4,
+     "digest": "sha256:08c7346dc26739d66f173719c646d8c5"
+    }
+   }
+  },
+  {
+   "node": "n_b0194569af",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 81,
+   "doneSeq": 102,
+   "durationMs": 0.392,
+   "outputs": {
+    "<return>": {
+     "type": "dict",
+     "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.35, 'treated': 26.95}, 'effect': 4.6}",
+     "len": 4,
+     "digest": "sha256:08c7346dc26739d66f173719c646d8c5"
+    }
+   }
+  },
+  {
+   "node": "n_f141a93fe2",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 82,
+   "doneSeq": 97,
+   "durationMs": 0.333,
+   "outputs": {
+    "means": {
+     "type": "dict",
+     "repr": "{'control': 22.35, 'treated': 26.95}",
+     "len": 2,
+     "digest": "sha256:e4cde926ec42b3eb0e65f35a5f1d48f4"
+    }
+   }
+  },
+  {
+   "node": "n_9a40fd558d",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 83,
+   "doneSeq": 96,
+   "durationMs": 0.206,
+   "outputs": {
+    "<return>": {
+     "type": "dict",
+     "repr": "{'control': 22.35, 'treated': 26.95}",
+     "len": 2,
+     "digest": "sha256:e4cde926ec42b3eb0e65f35a5f1d48f4"
+    }
+   }
+  },
+  {
+   "node": "n_9fef616ddf",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 84,
+   "doneSeq": 85,
+   "durationMs": 0.001,
+   "outputs": {
+    "sums": {
+     "type": "dict",
+     "repr": "{}",
+     "len": 0,
+     "digest": "sha256:44136fa355b3678a1146ad16f7e8649e"
+    },
+    "counts": {
+     "type": "dict",
+     "repr": "{}",
+     "len": 0,
+     "digest": "sha256:44136fa355b3678a1146ad16f7e8649e"
+    }
+   }
+  },
+  {
+   "node": "n_2e5e4c15c0",
+   "status": "ok",
+   "count": 9,
+   "firstSeq": 86,
+   "doneSeq": 87,
+   "durationMs": 0.008,
+   "outputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}",
+     "len": 4,
+     "digest": "sha256:d8f786bcc8d745835b09ad028f56c008"
+    }
+   },
+   "lastOutputs": {
+    "row": {
+     "type": "dict",
+     "repr": "{'id': 8, 'group': 'treated', 'dose': 1.875, 'response': 32.0}",
+     "len": 4,
+     "digest": "sha256:2b18a95cfb62ce65f3df838e7287dabb"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_b0d0307ca9",
+   "status": "ok",
+   "count": 8,
+   "firstSeq": 88,
+   "doneSeq": 89,
+   "durationMs": 0.008,
+   "outputs": {
+    "group": {
+     "type": "str",
+     "repr": "'treated'",
+     "len": 7,
+     "digest": "sha256:29863e828d2571478461222bb204bb6a"
+    }
+   },
+   "lastOutputs": {
+    "group": {
+     "type": "str",
+     "repr": "'treated'",
+     "len": 7,
+     "digest": "sha256:29863e828d2571478461222bb204bb6a"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_bf4d0ea89a",
+   "status": "ok",
+   "count": 8,
+   "firstSeq": 90,
+   "doneSeq": 91,
+   "durationMs": 0.01,
+   "outputs": {
+    "sums": {
+     "type": "dict",
+     "repr": "{'treated': 33.8}",
+     "len": 1,
+     "digest": "sha256:9fa2eda2003042c6356f379b21668d0c"
+    }
+   },
+   "lastOutputs": {
+    "sums": {
+     "type": "dict",
+     "repr": "{'treated': 65.8, 'control': 21.0}",
+     "len": 2,
+     "digest": "sha256:7d4c10d092fb6c4594478d9be3bfe2ff"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_28708e94dd",
+   "status": "ok",
+   "count": 8,
+   "firstSeq": 92,
+   "doneSeq": 93,
+   "durationMs": 0.009,
+   "outputs": {
+    "counts": {
+     "type": "dict",
+     "repr": "{'treated': 1}",
+     "len": 1,
+     "digest": "sha256:d4182e21ecc9c03287141bb3e43b2fb5"
+    }
+   },
+   "lastOutputs": {
+    "counts": {
+     "type": "dict",
+     "repr": "{'treated': 2, 'control': 1}",
+     "len": 2,
+     "digest": "sha256:321dc70a09ccdf49ecb1c05273dea4a8"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_885ec12d3a",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 94,
+   "doneSeq": 95,
+   "durationMs": 0.007,
+   "outputs": {
+    "<return>": {
+     "type": "dict",
+     "repr": "{'control': 22.35, 'treated': 26.95}",
+     "len": 2,
+     "digest": "sha256:e4cde926ec42b3eb0e65f35a5f1d48f4"
+    }
+   }
+  },
+  {
+   "node": "n_62da67e197",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 98,
+   "doneSeq": 99,
+   "durationMs": 0.002,
+   "outputs": {
+    "effect": {
+     "type": "float",
+     "repr": "4.599999999999998",
+     "digest": "sha256:2d1d0bb1941f9eca95ca7da31cc450ba"
+    }
+   }
+  },
+  {
+   "node": "n_12aff53e49",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 100,
+   "doneSeq": 101,
+   "durationMs": 0.012,
+   "outputs": {
+    "<return>": {
+     "type": "dict",
+     "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.35, 'treated': 26.95}, 'effect': 4.6}",
+     "len": 4,
+     "digest": "sha256:08c7346dc26739d66f173719c646d8c5"
+    }
+   }
+  },
+  {
+   "node": "n_ab071ac5c5",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 104,
+   "doneSeq": 133,
+   "durationMs": 27.749,
+   "outputs": {}
+  },
+  {
+   "node": "n_82f3f48589",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 105,
+   "doneSeq": 132,
+   "durationMs": 27.601,
+   "outputs": {
+    "<return>": {
+     "type": "str",
+     "repr": "'../outputs/v2'",
+     "len": 13,
+     "digest": "sha256:74d0f14fc15db8449946ca583157b762"
+    }
+   }
+  },
+  {
+   "node": "n_1db6dabd57",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 106,
+   "doneSeq": 107,
+   "durationMs": 0.976,
+   "outputs": {}
+  },
+  {
+   "node": "n_4b17df1b58",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 108,
+   "doneSeq": 119,
+   "durationMs": 4.653,
+   "outputs": {}
+  },
+  {
+   "node": "n_d05c97c0e8",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 109,
+   "doneSeq": 118,
+   "durationMs": 6.6,
+   "outputs": {
+    "<return>": {
+     "type": "NoneType",
+     "repr": "None",
+     "digest": "sha256:71e9915904c1781399c74f5a3fecdf6e"
+    }
+   },
+   "lastOutputs": {
+    "<return>": {
+     "type": "NoneType",
+     "repr": "None",
+     "digest": "sha256:71e9915904c1781399c74f5a3fecdf6e"
+    }
+   }
+  },
+  {
+   "node": "n_0997c86ce9",
+   "status": "ok",
+   "count": 4,
+   "firstSeq": 110,
+   "doneSeq": 111,
+   "durationMs": 1.221,
+   "outputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='../outputs/v2\\\\train_filled.csv' mode='w' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   },
+   "lastOutputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='../outputs/v2\\\\test_filled.csv' mode='w' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   },
+   "outputsTruncated": true
+  },
+  {
+   "node": "n_abbd8a3cab",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 112,
+   "doneSeq": 113,
+   "durationMs": 0.402,
+   "outputs": {
+    "writer": {
+     "type": "csv.DictWriter",
+     "repr": "<csv.DictWriter object>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   },
+   "lastOutputs": {
+    "writer": {
+     "type": "csv.DictWriter",
+     "repr": "<csv.DictWriter object>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   }
+  },
+  {
+   "node": "n_e0efa40474",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 114,
+   "doneSeq": 115,
+   "durationMs": 0.967,
+   "outputs": {},
+   "lastOutputs": {}
+  },
+  {
+   "node": "n_ceeffae8d4",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 116,
+   "doneSeq": 117,
+   "durationMs": 3.824,
+   "outputs": {},
+   "lastOutputs": {}
+  },
+  {
+   "node": "n_d1c009ab6c",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 120,
+   "doneSeq": 121,
+   "durationMs": 3.115,
+   "outputs": {}
+  },
+  {
+   "node": "n_0109a06b46",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 122,
+   "doneSeq": 123,
+   "durationMs": 0.85,
+   "outputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='../outputs/v2\\\\medians.json' mode='w' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   },
+   "lastOutputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='../outputs/v2\\\\medians.json' mode='w' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   }
+  },
+  {
+   "node": "n_fcc7b1554c",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 124,
+   "doneSeq": 125,
+   "durationMs": 4.606,
+   "outputs": {}
+  },
+  {
+   "node": "n_c01efcee85",
+   "status": "ok",
+   "count": 2,
+   "firstSeq": 126,
+   "doneSeq": 127,
+   "durationMs": 0.884,
+   "outputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='../outputs/v2\\\\report.json' mode='w' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   },
+   "lastOutputs": {
+    "f": {
+     "type": "_io.TextIOWrapper",
+     "repr": "<_io.TextIOWrapper name='../outputs/v2\\\\report.json' mode='w' encoding='utf-8'>",
+     "digest": null,
+     "note": "no stable digest for this type"
+    }
+   }
+  },
+  {
+   "node": "n_d94605e1fa",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 128,
+   "doneSeq": 129,
+   "durationMs": 12.339,
+   "outputs": {}
+  },
+  {
+   "node": "n_28509bd9b5",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 130,
+   "doneSeq": 131,
+   "durationMs": 0.002,
+   "outputs": {
+    "<return>": {
+     "type": "str",
+     "repr": "'../outputs/v2'",
+     "len": 13,
+     "digest": "sha256:74d0f14fc15db8449946ca583157b762"
+    }
+   }
+  },
+  {
+   "node": "n_40dfb82b59",
+   "status": "ok",
+   "count": 1,
+   "firstSeq": 134,
+   "doneSeq": 135,
+   "durationMs": 0.001,
+   "outputs": {
+    "<return>": {
+     "type": "dict",
+     "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.35, 'treated': 26.95}, 'effect': 4.6}",
+     "len": 4,
+     "digest": "sha256:08c7346dc26739d66f173719c646d8c5"
+    }
+   }
+  }
+ ],
+ "result": {
+  "type": "dict",
+  "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.35, 'treated': 26.95}, 'effect': 4.6}",
+  "len": 4,
+  "digest": "sha256:08c7346dc26739d66f173719c646d8c5"
+ },
+ "artifacts": [
+  {
+   "path": "../outputs/v2/train_filled.csv",
+   "bytes": 363,
+   "digest": "sha256:7d6fafb5473d053d619c300c1e187154",
+   "name": "train_filled"
+  },
+  {
+   "path": "../outputs/v2/test_filled.csv",
+   "bytes": 194,
+   "digest": "sha256:8e4180776959bc986f3107207be38526",
+   "name": "test_filled"
+  },
+  {
+   "path": "../outputs/v2/medians.json",
+   "bytes": 40,
+   "digest": "sha256:19925c9860e1a23c59c873949eb6336f",
+   "name": "medians"
+  },
+  {
+   "path": "../outputs/v2/report.json",
+   "bytes": 116,
+   "digest": "sha256:1f74dfdda40dc434a8a972d055425cfe",
+   "name": "report"
+  }
+ ],
+ "recorder": {
+  "name": "flowreview.recorder",
+  "maxCaptures": 3
+ }
+}
