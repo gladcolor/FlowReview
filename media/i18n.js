@@ -732,6 +732,7 @@
     "Reading the project…": "正在读取项目…",
     "{a} Python files, {b} functions, {c} lines": "{a} 个 Python 文件，{b} 个函数，{c} 行",
     "only the first files were read": "只读取了前面一部分文件",
+    "{a} more Python files were not read: their contents are only in the cloud, and reading a project does not fetch them": "另有 {a} 个 Python 文件没有读：内容只在云端，读项目时不会去下载",
     "Scan again": "重新扫描",
     "Ask an assistant to describe it": "请 AI 助手来说明",
     "Starts Claude Code or Codex in a terminal, after asking you. What it writes appears here, marked as its inference.": "经您确认后，在终端里启动 Claude Code 或 Codex。它写下的内容会显示在这里，并标为 AI 推断。",

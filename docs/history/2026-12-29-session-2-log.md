@@ -621,3 +621,39 @@ One commit had 24 findings more than last time: it was the one whose replay had 
 **Now**: Python 978 (2 skipped), JS 270, acceptance 38 of 38, real VS Code 47 of 47, the package built.
 
 **What the owner decided** (2026-12-31, asked with two questions): "提交、推送并更新 (Recommended)"; and whether they had tried the page: "还没试".
+
+## 2026-12-31, night: the owner's trial, rehearsed
+
+The rest was committed (`28c20d8`), pushed and installed. The owner has not tried the page. Before they do, I went through the steps I had given them myself, with the installed version, on a copy of one of their projects (its Python files as they are,
+stand-ins of the same size for the data).
+
+**What I found.** The verdict was right, with the eleven calls that do not fit any more and their lines. But it took 31 seconds, 17 when nothing had changed, and nothing on the screen said that it was working. I had told the owner "a few seconds". A
+check that is to be quick, in the owner's own words, was not, on the very project they would try it on. I had only measured commits read from Git, where the folder is not read.
+
+**Why, measured before anything was changed.** The largest part was one careless line: a file was read with a limit of 64 MB, and Python makes room for the limit first, 650 times, twice for each check. Then work done again and again: which functions each function
+comes to, followed anew for 1,800 of them; the version before parsed as well, though nearly every file is the same; each parsed file walked by some eight rules.
+
+| On that project | Before | Now |
+|---|---|---|
+| Nothing changed | 16 to 17 s | 4 s |
+| A function takes another argument | 29 to 31 s | 9 s |
+| A change inside a function | 20 s | 7 s |
+
+That nothing else changed: the 301 commits of the three projects once more, by the program from before and by the one from after. Every answer is the same, letter for letter.
+
+I tried one more thing, to keep what was read of files that are not committed: it saved nothing, because the time went into asking for the size and time of 9,000 data files, so it came out again.
+
+**Files that are only in the cloud.** 453 Python files of the real project are only in OneDrive's cloud. A check would have opened each and so fetched it, after every change, unasked. They are left there now, and the check says how many it did not read and which.
+Then I ran it on the real project, with an `open` that refuses such files and refuses to write: it was never asked for one, and there were 453 before and after.
+
+**What that run showed besides.** Four things were called wrong. One was my mistake: the parameter of a function called `top` "is not defined", a quirk of Python's own `symtable`. It is repaired. The other three are true: two test files use a name that the
+module does not have. It is in a copy of the module that OneDrive had put beside it, from another computer: the same fault was repaired on two machines in two ways, and the tests that are there belong to the other one. Nothing was touched; the owner is told.
+
+On the real project, where the files are in OneDrive's folder, a check takes about 5 seconds with nothing changed and 10 with a change (made in memory, nothing written).
+
+One more small thing in the spirit of the rest: `tools/run_tests.py` said PASS when its pattern matched no test at all. It says FAIL now.
+
+**Now**: Python 990 (2 skipped), JS 271, acceptance 38 of 38, real VS Code 47 of 47 (the clipboard could not be looked at: the screen was locked), the package built.
+
+**What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".
+

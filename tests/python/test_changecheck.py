@@ -57,6 +57,23 @@ BASE = {
 }
 
 
+TOP = """
+def tops(rows):
+    total = len(rows)
+
+    def top(counter, most=2):
+        first = counter[:most]
+        return [k / total for k in counter] + first
+    return top(rows)
+
+
+def top(values, key=None):
+    global SEEN
+    SEEN = values
+    return sorted(values, key=key)[-1] + absent
+"""
+
+
 class ChangeCase(ProjectCase):
     def setUp(self):
         super().setUp()
@@ -268,6 +285,11 @@ class WhatChanged(ChangeCase):
 
 
 class Wrong(ChangeCase):
+    def test_a_function_that_is_called_top(self):
+        self.write({"app/top.py": TOP})
+        found = [(f["line"], f["name"]) for f in self.check()["findings"] if f["level"] == "wrong"]
+        self.assertEqual(found, [(13, "absent")])                # its parameters and its own names are its own
+
     def test_a_caller_left_behind(self):
         self.edit("app/stats.py", ("def mean(values, skip=0):", "def mean(values, offset=0):"),
                   ("values[skip:]", "values[offset:]"))

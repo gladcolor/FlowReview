@@ -194,7 +194,7 @@ class Flow:
                     for part in node.body if isinstance(node.body, list) else [node.body]:
                         out |= _names(part)
         if self.unit.kind == "module":
-            for node in ast.walk(self.unit.mod.tree):
+            for node in self.unit.mod.nodes:
                 if isinstance(node, _FUNCTIONS + (ast.Lambda, ast.ClassDef)):
                     for part in node.body if isinstance(node.body, list) else [node.body]:
                         out |= _names(part)

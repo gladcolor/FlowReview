@@ -47,6 +47,9 @@ def run_python(pattern="test_*.py"):
     tests = os.path.join(REPO, "tests", "python")
     cmd = [sys.executable, "-m", "unittest", "discover", "-s", tests, "-p", pattern, "-t", tests]
     print("$ python -m unittest discover tests/python -p %s" % pattern, flush=True)
+    if not glob.glob(os.path.join(tests, pattern)):
+        print("no Python tests found")
+        return 5
     return subprocess.call(cmd, cwd=REPO, env=env)
 
 
@@ -58,7 +61,7 @@ def run_js(pattern="*.test.js"):
     files = sorted(glob.glob(os.path.join(REPO, "tests", "js", pattern)))
     if not files:
         print("no JS tests found")
-        return 0
+        return 5                                # as unittest does since Python 3.12: nothing was run, so nothing passed
     print("$ %s --test tests/js/%s" % (os.path.basename(node[0]), pattern), flush=True)
     # VS Code's binary is a GUI program: capture its output explicitly or it is lost on Windows
     proc = subprocess.run(node + ["--test", "--test-reporter=tap"] + files, cwd=REPO, env=env,

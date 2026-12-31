@@ -24,7 +24,7 @@ import hashlib
 import os
 
 from .model import canonical_json, now_iso, sha
-from .project import SKIP_DIRS
+from .project import SKIP_DIRS, in_the_cloud
 
 SCHEMA = "flowreview.files/1"
 MAX_FILES = 20000  # a project with more is not compared: half a list would read as "nothing else"
@@ -66,8 +66,11 @@ def _walk(root, store_dir, unread=None):
 
 
 def _digest(path):
+    """None for what cannot be read, and for a file whose contents are only in the cloud: opening it would fetch it."""
     h = hashlib.sha1()
     try:
+        if in_the_cloud(os.stat(path)):
+            return None
         with open(path, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 16), b""):
                 h.update(chunk)

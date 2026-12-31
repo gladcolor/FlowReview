@@ -173,6 +173,7 @@
     const head = h('header', { class: 'ov-head' });
     add(head, h('h1', { text: p.name }));
     add(head, h('p', { class: 'ov-count', text: t('{a} Python files, {b} functions, {c} lines', { a: num(p.files), b: num(p.functions), c: num(p.lines) }) + (p.truncated ? ' (' + t('only the first files were read') + ')' : '') }));
+    if (p.away) add(head, h('p', { class: 'ov-count', text: t('{a} more Python files were not read: their contents are only in the cloud, and reading a project does not fetch them', { a: num(p.away) }) }));
     if (d.about) add(head, h('p', { class: 'ov-about' }, d.about.text, ' ', h('span', { class: 'muted', text: '(' + t('from') + ' ' + d.about.source + ')' })));
     add(head, notes('about'));
     add(head, h('div', { class: 'ov-actions' },

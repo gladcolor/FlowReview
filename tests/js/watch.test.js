@@ -56,6 +56,47 @@ async function host(t, settings) {
   return { api, root, write, git, vscode, state, until, page, still, python, watch: api.watch, deaf: () => stub.stop() };
 }
 
+test('a check that takes a while says so in the status bar, and then what was there before', async (t) => {
+  const { api, root, write, state, watch, deaf } = await host(t, { 'flowReview.afterChange': 'status' });
+  deaf();
+  const real = api.watch.host.cli.bind(api.watch.host);
+  let go;
+  watch.slow = 20;
+  watch.host.cli = async (...args) => { await new Promise((r) => { go = r; }); return real(...args); };
+  t.after(() => { watch.host.cli = real; });
+  const waiting = async () => { while (!go) await new Promise((r) => setTimeout(r, 10)); await new Promise((r) => setTimeout(r, 80)); };
+  const release = () => { const f = go; go = null; f(); };
+  const st = watch.of(root);
+
+  let look = watch.look(st);
+  await waiting();
+  assert.equal(state.status.visible, true);
+  assert.match(state.status.text, /Checking the change/);
+  assert.match(state.status.tooltip, /Nothing is run/);
+  release();
+  await look;
+  assert.equal(state.status.visible, false, 'nothing changed, and nothing stays there');
+
+  write('fit.py', ONE.replace('rows, scale=2', 'rows, scale'));
+  st.outside = true;
+  look = watch.look(st);
+  await waiting();
+  assert.match(state.status.text, /Checking the change/);
+  release();
+  await look;
+  const said = state.status.text;
+  assert.match(said, /Change: /);
+  assert.doesNotMatch(said, /Checking/);
+
+  look = watch.look(st);
+  await waiting();
+  assert.match(state.status.text, /Checking the change/);
+  st.revision++;                                                              // it has changed again meanwhile: this answer is not told
+  release();
+  await look;
+  assert.equal(state.status.text, said);
+});
+
 test('a change that cannot be checked is said to be that, and a commit makes it one that can', async (t) => {
   const { root, write, git, until, page, state, watch } = await host(t);
   fs.renameSync(path.join(root, '.git'), path.join(root, '..', 'git kept'));

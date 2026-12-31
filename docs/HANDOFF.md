@@ -41,7 +41,7 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 978 tests (2 skipped), JS 270, acceptance 38 of 38, the package built and its content checked,
+**Verified on 2026-12-31**, on the code as it is: Python 990 tests (2 skipped), JS 271, acceptance 38 of 38, the package built and its content checked,
 real VS Code 1.151.1 47 of 47 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
@@ -62,6 +62,8 @@ repaired in the night to 2026-12-31 (false notices, the endless search for a nam
 `src/sweep.js` came after that; they said yes to committing, pushing and installing it the same day.
 The repair of the kept moments (a rebase or `--amend` hid a change, "After every change" below) is later still; they said yes to committing, pushing and installing that too, the same day.
 What had passed in silence (`tests/python/test_quiet.py`, "Nothing changed" below) was repaired after that; they said yes to committing, pushing and installing it, and that they have not tried the page yet.
+After that (night of 2026-12-31): the speed on a large project, files that are only in the cloud, "Checking the change…" in the status bar, the function called `top`
+(`tests/python/test_large.py`; "It has to be quick" below); they said yes to committing, pushing and installing it. `test_large.py` and `test_changecheck.py` also passed under Python 3.9, 3.10 and 3.12. In the run in real VS Code the clipboard could not be looked at (locked screen).
 
 ### The quick check: what holds it together
 
@@ -71,6 +73,14 @@ What had passed in silence (`tests/python/test_quiet.py`, "Nothing changed" belo
   import of a file that is gone is named with its line (`import-gone`): to look at, because a library of that name may be meant, and never "holds" while it is there.
   **What still passes in silence:** a change in a folder Git ignores; a submodule whose files changed without a commit in it, when it was clean before. A notebook that still calls a function
   the old way is not told either, only that notebooks are not read when one of them changed.
+- **It has to be quick on a large project, and fetch nothing.** The trial steps the owner was given, rehearsed on a copy of a real project of theirs (650 Python
+  files, 9,000 data files not committed): the verdict was right and took 31 s, 17 s with nothing changed, with nothing on the screen meanwhile. Now 9 s and 4 s, and the status bar says
+  "Checking the change…" after 0.8 s (`Watch.working`). What it had been: `read(limit)` made room for 64 MB before each small file (6.6 s, twice); every function's reach followed anew (now
+  once for all, `_Scan._close`); both versions parsed (`Project.twin`: what is the same is parsed once); the same tree walked by some eight rules (`ModuleInfo.nodes`); Python's garbage collection going
+  through all of it (`flowreview_cli.py`). Where nothing changed the project is not scanned at all. What is left is Git (20 calls), the look at 9,000 files by size and time, and parsing.
+  **Files only in the cloud** (`project.in_the_cloud`): 453 Python files of that project were; a check, the overview and the note of the files would each have fetched them one by one. They are left there and
+  said to be unread (`away`). To try it on a real project without risk, `open` was replaced by one that refuses such files: nothing asked for one.
+  On that project itself, in OneDrive's folder and with the change made in memory only, a check takes about 5 s with nothing changed and 10 s with the change.
 - **Three levels; two decide.** `wrong` makes the verdict "does not hold",
   `unseen` makes it "cannot tell", `look` decides nothing (but `import-gone` rules out "holds"). An intended change
   of a value is not a defect.
@@ -84,6 +94,8 @@ What had passed in silence (`tests/python/test_quiet.py`, "Nothing changed" belo
 - **A function can be found by a name that is made up while the program runs** (`changecheck.looked_up`, `_looks_up`). In the history of a real
   project 8 of 10 functions called unused were reached by `globals()["prefix_" + kind]`. Where a part of the name is written down it is a pattern;
   where not, every function of the file (or every method) is left alone. `getattr(x, name)` counts for the methods of others only where the result is called.
+- **A function called `top`** had every parameter "not defined": `symtable` takes a table of that name for the module (seen in Python 3.9 to 3.12). Found by running the check on the owner's project as it stands
+  (678 changed parts), where the other three of four "wrong" were true.
 - **Files that import everything from each other** made the search for a name try every way through them, which are millions (`Project.resolve_in_module`,
   `Problems.defines`). One file of an installed library kept the check busy for minutes. Each file is asked once per name now, and the answer is kept.
 - **Only what is new.** `_as_before` drops what was so in the old version.
@@ -310,6 +322,8 @@ test was committed and the code it tests was not. On the 229 commits that the ve
 then `if exc is not None: r = …` (both ways set `r`; the rule does not follow two questions about one name). Over 30,129 functions of installed libraries
 `flow-unset` speaks 240 times instead of 329; a sample of 12 of these cannot be settled by reading (mostly `if`/`elif` without `else`). 4.9 s for a commit in the middle (three
 projects at once on this machine), 23 s at the slow end.
+After the repair of the speed (night of 2026-12-31) the same 301 commits were checked by the program from before and by the one from after: every answer, with its flows and what it reaches, is the same letter for letter
+(1,998 findings), in 262 s instead of 387 (five at a time; read from Git, where the largest part of the gain, the reading of the folder, does not show).
 One read of Git out of some ten thousand failed for no reason that could be found (8,665 more, twelve at a time, went through). What must be readable is asked for once more
 now, and the error has Git's own words in it (`versions._required`).
 

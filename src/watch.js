@@ -26,6 +26,7 @@ class Watch {
     this.pause = 20000;        // and this long: the assistant is not in the middle of it, run
     this.quiet = 5 * 60000;    // a page that was closed stays closed until there was a break this long
     this.byHand = 5000;        // a file that was saved here this short ago was changed by the person
+    this.slow = 800;           // a check that takes longer than this is said to be going on
     this.roots = new Map();
     this.saved = new Map();
     this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
@@ -79,7 +80,27 @@ class Watch {
   }
 
   hide(root) {
-    if (this.shown === key(root)) this.item.hide();
+    if (this.shown !== key(root)) return;
+    this.now = null;
+    this.item.hide();
+  }
+
+  /** A large project takes some seconds to read. Until the returned function is called the status bar
+   * says so, and then it says again what it said before. */
+  working(root) {
+    let before;
+    const timer = setTimeout(() => {
+      before = this.now || null;
+      const zh = this.host.language() === 'zh';
+      this.say(root, zh ? '$(sync~spin) 正在检查改动…' : '$(sync~spin) Checking the change…',
+        zh ? '正在读代码，比较改动前后。不运行任何代码。' : 'Reading the code before and after the change. Nothing is run.');
+    }, this.slow);
+    return () => {
+      clearTimeout(timer);
+      if (before === undefined) return;
+      if (before) this.say(...before);
+      else this.hide(root);
+    };
   }
 
   active(st) {
@@ -189,9 +210,12 @@ class Watch {
       if (!page.gone) return;
     }
     let data;
+    const done = this.working(root);
     try {
       data = await this.host.cli(root, checkArgs(this.host, { moment: 'auto' }));
+      done();
     } catch (err) {
+      done();
       if (err.code !== 'git-missing' && err.code !== 'commit-missing') throw err;
       if (st.outside) this.unchecked(root, err);        // nothing to compare with
       else this.hide(root);
@@ -216,6 +240,7 @@ class Watch {
 
   say(root, text, tooltip, background) {
     this.shown = key(root);
+    this.now = [root, text, tooltip, background];
     this.item.text = text;
     this.item.tooltip = 'Flow Review, ' + path.basename(root) + '\n' + tooltip;
     this.item.backgroundColor = background;
@@ -237,7 +262,7 @@ class Watch {
       return this.say(root, zh ? '$(question) 改动：已提交的未查看' : '$(question) Change: commits not looked at', summary);
     }
     if (!st.told || this.mode(root) === 'off') {
-      if (this.shown === key(root)) this.item.hide();
+      this.hide(root);
       return;
     }
     this.say(root, wrong ? (zh ? '$(error) 改动：' + wrong + ' 处不对' : '$(error) Change: ' + wrong + ' wrong')

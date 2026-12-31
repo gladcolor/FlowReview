@@ -21,6 +21,7 @@ SKIP_DIRS = {
 }
 MAX_FILES = 20000
 MAX_FILE_BYTES = 4 * 1024 * 1024
+CLOUD = 0x1000 | 0x400000                      # Windows: reading the file would fetch it (OneDrive)
 
 BUILTIN_NAMES = frozenset(dir(builtins))
 STDLIB = frozenset(getattr(sys, "stdlib_module_names", ())) or frozenset({
@@ -127,6 +128,22 @@ def _expr_text(node, limit=200):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
+def every(node):
+    """``list(ast.walk(node))``, in the same order and in half the time. The nodes that only say
+    "load" or "store" are left out: they are one object each, and hang below every name."""
+    out = [node]
+    for one in out:                                  # grows while it is gone through
+        for name in one._fields:
+            if name == "ctx":
+                continue
+            part = getattr(one, name, None)
+            if isinstance(part, ast.AST):
+                out.append(part)
+            elif isinstance(part, list):
+                out.extend([p for p in part if isinstance(p, ast.AST)])
+    return out
+
+
 class ModuleInfo:
     def __init__(self, project, relpath):
         self.project = project
@@ -143,6 +160,7 @@ class ModuleInfo:
         self.imports = {}
         self.constants = {}
         self._comments = None
+        self.known = {}                              # what was worked out from the tree (problems.py), kept with it
         self.star_imports = []
         self._load()
 
@@ -168,6 +186,11 @@ class ModuleInfo:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         self.source = text
         self.lines = text.split("\n")
+        twin = self.project.twin and self.project.twin._modules.get(self.relpath)
+        if twin is not None and twin.tree is not None and twin.source == text:
+            self.tree, self.known = twin.tree, twin.known
+            self._index()
+            return
         try:
             self.tree = ast.parse(text, filename=self.relpath)
         except SyntaxError as exc:
@@ -178,6 +201,13 @@ class ModuleInfo:
             self.error = "cannot parse file: %s" % exc
             return
         self._index()
+
+    @property
+    def nodes(self):
+        """Every node of the file, put in a row once: some twenty questions go through all of them."""
+        if "nodes" not in self.known:
+            self.known["nodes"] = every(self.tree) if self.tree is not None else []
+        return self.known["nodes"]
 
     @property
     def comments(self):
@@ -335,15 +365,28 @@ def import_bindings(stmt, package_parts):
     return out
 
 
+def in_the_cloud(st):
+    """Whether the contents of a file (its ``os.stat``) are not on this machine."""
+    return bool(getattr(st, "st_file_attributes", 0) & CLOUD)
+
+
 class Project:
-    """Lazy index of the Python files under ``root``."""
+    """Lazy index of the Python files under ``root``.
+
+    ``fetch``: whether a file whose contents are only in the cloud is opened, which fetches it. What
+    reads a whole project does not (hundreds of downloads that nobody asked for); ``away`` has the
+    files that were left out for it."""
+
+    fetch = True
 
     def __init__(self, root, extra_roots=None):
         self.root = os.path.abspath(root)
         self._modules = {}
         self._files = None
+        self.away = set()
         self._beside = {}
         self._resolved, self._asking = {}, None
+        self.twin = None                             # another version of it: what is the same in both is parsed once
         self._search_roots = [""]
         for extra in (extra_roots or []):
             self.add_search_root(extra)
@@ -372,8 +415,13 @@ class Project:
     def read(self, relpath, limit):
         """The bytes of a project file (at most ``limit``). The one place where source is read,
         so that another version of the project, from Git, can stand in for the folder."""
-        with open(os.path.join(self.root, relpath.replace("/", os.sep)), "rb") as f:
-            return f.read(limit)
+        path = os.path.join(self.root, relpath.replace("/", os.sep))
+        if not self.fetch and in_the_cloud(os.stat(path)):
+            self.away.add(relpath)
+            raise OSError("its contents are only in the cloud")
+        with open(path, "rb") as f:
+            # room for `limit` bytes is made before anything is read: for a small file that is most of the time
+            return f.read(min(limit, os.fstat(f.fileno()).st_size + 1))
 
     def has_file(self, relpath):
         if relpath in self._modules:

@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from .model import FlowReviewError
-from .project import MAX_FILE_BYTES, MAX_FILES, SKIP_DIRS, Project
+from .project import MAX_FILE_BYTES, MAX_FILES, SKIP_DIRS, Project, in_the_cloud
 
 QUIET = ["--no-pager", "--no-optional-locks", "--no-replace-objects",
          "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", "core.hooksPath=" + os.devnull,
@@ -253,10 +253,22 @@ def _in_scope(path):
 
 
 class Folder(Project):
+    """The folder as it is now. ``texts``: files that are as a commit has them, whose text Git can give
+    when the folder has it only in the cloud."""
+
+    fetch = False
+
+    def __init__(self, root):
+        super().__init__(root)
+        self.texts = {}
+
     def read(self, relpath, limit):
         path = os.path.join(self.root, relpath)
-        if not os.path.isfile(path) or os.path.islink(path):
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode):
             raise OSError("not a regular file")
+        if in_the_cloud(st) and relpath in self.texts:
+            return self.texts[relpath][:limit]
         return super().read(relpath, limit)
 
 
@@ -301,7 +313,6 @@ class VersionProject(Project):
 
 
 SMALL, FEW = 256 * 1024, 400                   # files that are not Python and are known by their contents
-CLOUD = 0x1000 | 0x400000                      # Windows: reading the file would fetch it (OneDrive)
 
 
 def standing(root, commit, budget=None):
@@ -329,7 +340,7 @@ def _then(folder, path, few):
     if _in_scope(path):
         try:
             st = os.lstat(full)
-            if st.st_size <= MAX_FILE_BYTES and not getattr(st, "st_file_attributes", 0) & CLOUD:
+            if st.st_size <= MAX_FILE_BYTES and not in_the_cloud(st):
                 return {"text": folder.read(path, MAX_FILE_BYTES)}
         except OSError:
             pass
@@ -362,7 +373,7 @@ def _mark(path, few):
         st = os.lstat(path)
         if stat.S_ISDIR(st.st_mode) and os.path.exists(os.path.join(path, ".git")):
             return _inner(path)
-        if stat.S_ISREG(st.st_mode) and st.st_size <= SMALL and few[0] > 0 and not getattr(st, "st_file_attributes", 0) & CLOUD:
+        if stat.S_ISREG(st.st_mode) and st.st_size <= SMALL and few[0] > 0 and not in_the_cloud(st):
             few[0] -= 1
             with open(path, "rb") as f:
                 return hashlib.sha256(f.read(SMALL + 1)).hexdigest()
@@ -375,8 +386,8 @@ def _same(then, path, folder):
     if "text" in then:
         try:
             return folder.read(path, MAX_FILE_BYTES + 1) == then["text"]
-        except OSError:
-            return False
+        except OSError:                            # sent away since then: its size is all that can be told
+            return path in folder.away and os.lstat(os.path.join(folder.root, path)).st_size == len(then["text"])
     mark = then["mark"]
     now = _mark(os.path.join(folder.root, path), [isinstance(mark, str)])
     if mark is None or now is None or isinstance(mark, str) and isinstance(now, list) and now[0] <= SMALL:
@@ -453,6 +464,11 @@ def pair(root, since="HEAD", until=None, was=None):
         old = {p: text for p, text in old.items() if p not in was}
         old.update((p, then["text"]) for p, then in was.items() if then and "text" in then)
     before = VersionProject(root, names, old)
+    before.twin, after.twin = after, before
+    if not last:
+        moved = {f["path"] for f in changed}
+        after.texts = {path: text for path, text in old.items() if path not in moved}
+        after.away -= set(after.texts)
     if not last:                                    # compiled modules and folders without Python count too
         before.has_beside = lambda folder, name: (name in before.folders.get(folder, ())
                                                   or after.has_beside(folder, name))

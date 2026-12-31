@@ -62,7 +62,7 @@ ORDER = ("syntax", "shift", "import", "name", "attribute", "call", "unpack", "fl
          "defined-twice", "test-replaced", "test-removed", "test-skipped", "test-fewer", "test-hidden", "test-empty", "test-expectation", "stub", "placeholder", "random",
          "hidden-error", "guard", "condition", "value", "signature", "effect", "machine-path", "import-swapped", "library",
          "unused-argument", "unused-value", "unreachable", "unused-function",
-         "unread", "report-number", "dynamic", "base-unread", "other-files", "outside", "truncated",
+         "unread", "away", "report-number", "dynamic", "base-unread", "other-files", "outside", "truncated",
          "tests-cut", "tests-changed", "not-run")
 
 
@@ -442,7 +442,7 @@ def _looks_up(mod, project, names, places):
     """Adds to ``names`` the patterns of the names one file looks things up by, and to ``places`` where that
     can be anything: ``(file or None for all, "functions" or "methods")``."""
     given, called, seen = {}, set(), set()
-    for node in ast.walk(mod.tree):
+    for node in mod.nodes:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             given.setdefault(node.targets[0].id, []).append(node.value)
         elif isinstance(node, ast.Call):
@@ -481,7 +481,7 @@ def _looks_up(mod, project, names, places):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("globals", "vars"):
             return inside(node.args[0]) or () if node.args else (mod.relpath, "functions")
         return None
-    for node in ast.walk(mod.tree):                              # what is around something comes before it
+    for node in mod.nodes:                              # what is around something comes before it
         if isinstance(node, ast.Subscript) and held(node.value) is not None:
             seen.add(id(node.value))
             if isinstance(node.ctx, ast.Load):
@@ -589,7 +589,14 @@ class _Check:
         self._uses, self._checkers, self._found = {}, None, None
         # lines seen to run on this code; files a kept run loaded; lines that can run at all
         self.ran, self.loaded, self.can_run, self.watched = set(), set(), {}, set()
-        self.scan = _Scan(self.root, self.after)
+        self._scan = None
+
+    @property
+    def scan(self):
+        """The whole project as it is now, read when something needs it: where nothing changed, nothing does."""
+        if self._scan is None:
+            self._scan = _Scan(self.root, self.after)
+        return self._scan
 
     def say(self, level, kind, text, file=None, line=None, function=None, before=None, after=None, **more):
         item = {"level": level, "kind": kind, "text": text, "file": file, "line": line, "function": function}
@@ -641,7 +648,7 @@ class _Check:
                     self.unproved.add(path)
         for name in self.names:
             if any(isinstance(n, ast.Constant) and n.value == name
-                   for mod in self.scan.modules if name in mod.source for n in ast.walk(mod.tree)):
+                   for mod in self.scan.modules if name in mod.source for n in mod.nodes):
                 self.say("unseen", "dynamic", "the old name `%s` still occurs in a string" % name)
         whole = set()
         for a, b in self.pairs:
@@ -739,19 +746,22 @@ class _Check:
         return words
 
     def wrong(self):
+        self.undefined, self.shaken = {}, set()
+        if not self.files:
+            return
         order = {}
         for a, b, _ in self.changed:
             if a is not None and b is not None and b.kind == "function":
                 old, new = ([x.arg for x in u.node.args.posonlyargs + u.node.args.args] for u in (a, b))
                 if old != new:
                     order[b.key] = old
-        self.undefined = {}
-        now = problems.Problems(self.after, self.scan.files, order)
+        there = [rel for rel in self.scan.files if rel not in self.after.away]
+        now = problems.Problems(self.after, there, order)
         now.went = self._went()
         found = {}
         touched = {p for f in self.files for p in (f["path"], f.get("from")) if p and p.endswith(".py")}
-        words = self._shaken()
-        for rel in now.depend_on(touched) if words else sorted(touched & set(self.scan.files)):
+        words = self.shaken = self._shaken()
+        for rel in now.depend_on(touched) if words else sorted(touched & set(there)):
             if rel not in touched and not any(word in self.after.module(rel).source for word in words):
                 continue
             told = now.of(rel)
@@ -993,8 +1003,8 @@ class _Check:
         for mod in self.scan.modules:
             if name not in mod.source or mod.tree is None:
                 continue
-            alone = {id(n.value) for n in ast.walk(mod.tree) if isinstance(n, ast.Expr)}
-            for node in ast.walk(mod.tree):
+            alone = {id(n.value) for n in mod.nodes if isinstance(n, ast.Expr)}
+            for node in mod.nodes:
                 if isinstance(node, ast.Call) and id(node) not in alone and (consts.dotted(node.func) or "").split(".")[-1] == name:
                     return mod.relpath, node.lineno
         return None
@@ -1015,7 +1025,7 @@ class _Check:
             for mod in self.scan.modules:
                 if key in mod.source and mod.tree is not None:
                     there += len(word.findall(mod.source))
-                    reads += [(mod.relpath, n.lineno) for n in ast.walk(mod.tree) if _reads_key(n, key)]
+                    reads += [(mod.relpath, n.lineno) for n in mod.nodes if _reads_key(n, key)]
             if reads and there == len(reads):             # any other place that has the word may set it
                 scope = problems.enclosing(self.after.module(reads[0][0]), reads[0][1])
                 self.say("look", "flow-key", "nothing writes the key `%s` any more, and it is still read here%s" % (
@@ -1210,7 +1220,7 @@ class _Check:
         def used(project, rel):
             mod = project.module(rel)
             out = {}
-            for node in ast.walk(mod.tree) if mod.tree is not None else ():
+            for node in mod.nodes:
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                     [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
                 for name in names:
@@ -1296,7 +1306,7 @@ class _Check:
         if sets is None:
             sets = self._uses[mod.relpath] = (set(), set(), set())
             called = set()
-            for node in ast.walk(mod.tree):                      # a call comes before the name it calls
+            for node in mod.nodes:                      # a call comes before the name it calls
                 if isinstance(node, ast.Call):
                     called.add(id(node.func))
                 elif isinstance(node, ast.ClassDef):
@@ -1326,7 +1336,7 @@ class _Check:
         if names:
             targets.update(key for key, used in self.scan.uses.items() if names & used)
         links = {}
-        for key, names in self.scan.uses.items():
+        for key, names in self.scan.uses.items() if targets else ():
             for name in names:
                 for target in self.scan.by_name.get(name, ()):
                     # `x.get(...)` is hardly ever the project's own method called `get`
@@ -1550,9 +1560,18 @@ class _Check:
             self.say("unseen", "other-files", "%s changed and %s not read: %s" % (
                 _n(len(others), "file that is not Python", "files that are not Python"), "is" if len(others) == 1 else "are",
                 ", ".join(others[:6]) + (" and %d more" % (len(others) - 6) if len(others) > 6 else "")), files=others)
-        if self.scan.truncated:
+        if self.files and self.scan.truncated:
             self.say("unseen", "truncated", "the project has more than %d Python files; the rest was not read" % len(self.scan.files))
-        for path in sorted(self.unread - {f["file"] for f in self.findings if f["kind"] in ("syntax", "unread", "base-unread")}):
+        away = sorted(self.after.away)
+        mine = [path for path in away if path in {f["path"] for f in self.files}]
+        others = [path for path in away if path not in mine] if self.shaken else []
+        if mine:
+            self.say("unseen", "away", "%s changed and could not be read, since a check does not fetch what is only in the cloud: %s" % (
+                _n(len(mine), "Python file"), ", ".join(mine[:6]) + (" and %d more" % (len(mine) - 6) if len(mine) > 6 else "")), files=mine)
+        if others:
+            self.say("unseen", "away", "%s could use what changed and %s not read, since a check does not fetch what is only in the cloud: %s" % (
+                _n(len(others), "other Python file"), "was" if len(others) == 1 else "were", ", ".join(others[:6]) + (" and %d more" % (len(others) - 6) if len(others) > 6 else "")), files=others)
+        for path in sorted(self.unread - set(away) - {f["file"] for f in self.findings if f["kind"] in ("syntax", "unread", "base-unread")}):
             self.say("unseen", "unread", "neither version could be compared as Python", path)
         waiting, shown = self._waiting()
         if self.watched and shown:
@@ -1746,7 +1765,7 @@ def _words(unit):
 def _remarks(mod):
     """``{line: text}`` of the comments and docstrings of a file."""
     out = {line: text.lstrip("# ") for line, (text, _) in mod.comments.items()}
-    for node in ast.walk(mod.tree) if mod.tree is not None else ():
+    for node in mod.nodes:
         if isinstance(node, _FUNCTIONS + (ast.ClassDef, ast.Module)) and node.body:
             first = node.body[0]
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):

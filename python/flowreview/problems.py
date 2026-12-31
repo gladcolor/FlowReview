@@ -134,7 +134,7 @@ class _Module:
         self.sets_modules = False                    # it gives another module names nobody can read off
         self.last = self._last()
         self.globals = set()
-        for node in ast.walk(mod.tree):
+        for node in mod.nodes:
             if isinstance(node, ast.Global):
                 self.globals.update(node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and (
@@ -173,6 +173,17 @@ class _Module:
         return any(isinstance(n, ast.Attribute) and n.attr == "modules" for n in ast.walk(node))
 
 
+def _stored(mod):
+    """The names of the attributes that some code assigns, itself or by ``setattr``."""
+    out = set()
+    for n in mod.nodes:
+        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store):
+            out.add(n.attr)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "setattr":
+            out.update(arg.value.split(".")[-1] for arg in n.args[:2] if isinstance(arg, ast.Constant) and isinstance(arg.value, str))
+    return out
+
+
 class Problems:
     """Reads a project (``Project`` or a version of one) for things that must fail."""
 
@@ -180,16 +191,15 @@ class Problems:
         self.project = project
         self.reordered = reordered or {}             # key of a function -> its arguments by place, before
         self.files = files
-        self._modules = {}
         self._found = {}
         self._set_outside = None
         self.went = None                             # which file a module was before the change, when that is gone (changecheck.py)
 
     # -- what modules define ------------------------------------------------
     def module(self, mod):
-        info = self._modules.get(mod.relpath)
+        info = mod.known.get("binds")
         if info is None:
-            info = self._modules[mod.relpath] = _Module(mod)
+            info = mod.known["binds"] = _Module(mod)
         return info
 
     def set_outside(self, attr):
@@ -201,13 +211,9 @@ class Problems:
                     continue
                 if "setattr" in mod.source and self.module(mod).sets_modules:
                     self._set_outside.add(None)
-                for n in ast.walk(mod.tree):
-                    if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store):
-                        self._set_outside.add(n.attr)
-                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "setattr":
-                        for arg in n.args[:2]:
-                            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                                self._set_outside.add(arg.value.split(".")[-1])
+                if "stored" not in mod.known:
+                    mod.known["stored"] = _stored(mod)
+                self._set_outside |= mod.known["stored"]
         return None in self._set_outside or attr in self._set_outside
 
     def defines(self, mod, name, told=None):
@@ -270,7 +276,7 @@ class Problems:
             return parts[-2] if parts[-1] == "__init__" and len(parts) > 1 else parts[-1]
         def imports(rel, mod):
             found = set()
-            for node in ast.walk(mod.tree) if mod.tree is not None else ():
+            for node in mod.nodes:
                 if isinstance(node, ast.Import):
                     words = [w for a in node.names for w in a.name.split(".")]
                 elif isinstance(node, ast.ImportFrom):
@@ -342,14 +348,15 @@ class Problems:
                 if part.get_type() == "module":
                     loose = not (sym.is_assigned() or sym.is_imported() or sym.is_namespace())
                 else:
-                    loose = sym.is_global()
+                    # the names of a function that is called `top` are said to be global and local (Python 3.9 to 3.12)
+                    loose = sym.is_global() and not sym.is_local()
                 if loose and self.defines(mod, name) is False:
                     missing.setdefault(name, set()).add((part.get_type(), part.get_name(), part.get_lineno()))
         if not missing:
             return
-        notes, guarded = _annotations(mod.tree), _guarded(mod.tree) | _typing_only(mod)
+        notes, guarded = _annotations(mod), _guarded(mod) | _typing_only(mod)
         by_name, scopes = {}, {}
-        for n in ast.walk(mod.tree):
+        for n in mod.nodes:
             if isinstance(n, ast.Name) and n.id in missing and isinstance(n.ctx, ast.Load) \
                     and id(n) not in notes and id(n) not in guarded:
                 by_name.setdefault(n.id, []).append(n)
@@ -379,10 +386,10 @@ def enclosing(mod, line):
     return best.qualname if best else None
 
 
-def _annotations(tree):
+def _annotations(mod):
     """Ids of the nodes inside type notes: whether they are evaluated depends on the version."""
     out = set()
-    for node in ast.walk(tree):
+    for node in mod.nodes:
         for note in (getattr(node, "annotation", None), getattr(node, "returns", None)):
             if isinstance(note, ast.AST):
                 out.update(id(n) for n in ast.walk(note))
@@ -393,7 +400,7 @@ def _annotations(tree):
 _WAITS = frozenset({"raises", "assertRaises", "assertRaisesRegex", "assertRaisesRegexp", "assertRaisesMessage", "suppress", "RaisesExc", "RaisesGroup"})
 
 
-def _guarded(tree, names=("NameError",)):
+def _guarded(mod, names=("NameError",)):
     """The nodes at which an error of one of these names stops nothing: it is caught, or waited for."""
     def waits(call):
         if not isinstance(call, ast.Call) or (consts.dotted(call.func) or "").split(".")[-1] not in _WAITS:
@@ -402,7 +409,7 @@ def _guarded(tree, names=("NameError",)):
         return not given or any(_catches(kind, *names) for kind in given)
 
     out = set()
-    for node in ast.walk(tree):
+    for node in mod.nodes:
         inside = ()
         if isinstance(node, ast.Try) and any(_catches(h.type, *names) for h in node.handlers):
             inside = node.body
@@ -419,7 +426,7 @@ def _typing_only(mod):
     names = {"TYPE_CHECKING"} | {name for name, imp in mod.imports.items()
                                  if imp.module == "typing" and imp.name == "TYPE_CHECKING"}
     out = set()
-    for node in ast.walk(mod.tree):
+    for node in mod.nodes:
         if not isinstance(node, ast.If):
             continue
         if any((consts.dotted(x) or "").split(".")[-1] in names for x in ast.walk(node.test)):
@@ -435,13 +442,13 @@ class _Walk:
     def __init__(self, problems, mod, out):
         self.p, self.mod, self.out = problems, mod, out
         self.project = problems.project
-        self.guarded = _guarded(mod.tree, ("ImportError", "ModuleNotFoundError"))
+        self.guarded = _guarded(mod, ("ImportError", "ModuleNotFoundError"))
         # A conditional import may depend on the platform or an optional package.
-        self.guarded.update(id(n) for branch in ast.walk(mod.tree) if isinstance(branch, ast.If)
+        self.guarded.update(id(n) for branch in mod.nodes if isinstance(branch, ast.If)
                             for n in ast.walk(branch) if isinstance(n, (ast.Import, ast.ImportFrom)))
-        self.notes = _annotations(mod.tree) | _typing_only(mod)
-        self.caught_calls = _guarded(mod.tree, ("TypeError",))
-        self.caught_attrs = _guarded(mod.tree, ("AttributeError",))
+        self.notes = _annotations(mod) | _typing_only(mod)
+        self.caught_calls = _guarded(mod, ("TypeError",))
+        self.caught_attrs = _guarded(mod, ("AttributeError",))
         self.reported = set()
 
     def run(self):

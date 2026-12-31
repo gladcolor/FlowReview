@@ -26,7 +26,7 @@ import re
 
 from . import analyzer
 from .model import FlowReviewError, now_iso, sha
-from .project import STDLIB, Project
+from .project import STDLIB, Project, every
 
 OVERVIEW_SCHEMA = "flowreview.overview/1"
 NOTES_FILE = "overview.json"
@@ -54,10 +54,11 @@ def _is_main_guard(test):
 
 
 def _uses(nodes):
-    """(names called, names merely mentioned) in some code."""
-    called, mentioned = set(), set()
+    """(names called, names merely mentioned, how many statements) in some code."""
+    called, mentioned, size = set(), set(), 0
     for top in nodes:
-        for sub in ast.walk(top):
+        for sub in every(top):
+            size += isinstance(sub, ast.stmt)
             if isinstance(sub, ast.Call):
                 f = sub.func
                 if isinstance(f, ast.Name):
@@ -68,7 +69,7 @@ def _uses(nodes):
                 mentioned.add(sub.id)
             elif isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Load):
                 mentioned.add(sub.attr)
-    return called, mentioned - called
+    return called, mentioned - called, size
 
 
 def _signature(node):
@@ -145,6 +146,7 @@ class _Scan:
     def __init__(self, root, project=None):
         self.root = os.path.abspath(root)
         self.project = project or Project(self.root)
+        self.project.fetch = False
         files = sorted(self.project.files(), key=lambda p: (p.count("/"), p))
         self.truncated = len(files) > MAX_SCAN_FILES
         self.files = files[:MAX_SCAN_FILES]
@@ -152,6 +154,8 @@ class _Scan:
         self.errors = []
         for rel in self.files:
             mod = self.project.module(rel)
+            if rel in self.project.away:
+                continue
             if mod.error or mod.tree is None:
                 self.errors.append({"file": rel, "error": mod.error, "line": mod.error_line})
                 continue
@@ -162,6 +166,7 @@ class _Scan:
         self.top = {}               # relpath -> {"called", "mentioned", "guard", "acts"}
         self.size = {}
         self._links = {}
+        self._closed = None
         self._index()
 
     def aside(self, rel):
@@ -177,12 +182,11 @@ class _Scan:
                 self.by_name.setdefault(name, []).append(info.key)
                 if info.is_method and name == "__init__":
                     self.by_name.setdefault(info.qualname.split(".")[0], []).append(info.key)
-                called, mentioned = _uses(info.node.body)
+                called, mentioned, self.size[info.key] = _uses(info.node.body)
                 self.uses[info.key] = called | mentioned
-                self.size[info.key] = sum(1 for n in ast.walk(info.node) if isinstance(n, ast.stmt)) - 1
             body = [s for s in mod.tree.body
                     if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
-            called, mentioned = _uses(body)
+            called, mentioned, _ = _uses(body)
             guard = [s for s in mod.tree.body if isinstance(s, ast.If) and _is_main_guard(s.test)]
             acts = [s for s in body if isinstance(s, _ACTION)
                     and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
@@ -206,24 +210,81 @@ class _Scan:
             found = self._links[key] = frozenset(self.targets(self.uses.get(key, ())))
         return found
 
-    def reach(self, start_keys):
-        seen, queue = set(start_keys), list(start_keys)
-        while queue:
-            fresh = self.links(queue.pop()) - seen
-            seen |= fresh
-            queue.extend(fresh)
-        return seen
+    def reach(self, names, own=None):
+        """(how many functions, how many statements) are come to from these names and from the
+        function ``own``, by name, directly or through others."""
+        if self._closed is None:
+            self._closed = self._close()
+        closed, planes, known = self._closed
+        found = closed.get((own,), 0)
+        for name in names:
+            found |= closed.get(name, 0)
+        if found not in known:
+            known[found] = (bin(found).count("1"), sum(bin(found & plane).count("1") << i for i, plane in enumerate(planes)))
+        return known[found]
+
+    def _close(self):
+        """What each name and each function comes to, a number with a bit for every function: worked
+        out once for all of them (Tarjan's strongly connected components), since from one function
+        after the other a project of some thousand functions takes seconds."""
+        bits = {key: 1 << i for i, key in enumerate(self.funcs)}
+        # a name leads to every function that has it, a function to the names it uses
+        steps = {(key,): [n for n in self.uses[key] if n in self.by_name] for key in self.funcs}
+        steps.update((name, [(key,) for key in keys]) for name, keys in self.by_name.items())
+        closed, order, low, stack, on = {}, {}, {}, [], set()
+        for first in steps:
+            if first in order:
+                continue
+            order[first] = low[first] = len(order)
+            stack.append(first)
+            on.add(first)
+            path = [(first, iter(steps[first]))]
+            while path:
+                node, rest = path[-1]
+                for to in rest:
+                    if to not in order:
+                        order[to] = low[to] = len(order)
+                        stack.append(to)
+                        on.add(to)
+                        path.append((to, iter(steps[to])))
+                        break
+                    if to in on:
+                        low[node] = min(low[node], order[to])
+                else:
+                    path.pop()
+                    if path:
+                        low[path[-1][0]] = min(low[path[-1][0]], low[node])
+                    if low[node] == order[node]:              # the whole component is on top of the stack
+                        part = []
+                        while not part or part[-1] != node:
+                            part.append(stack.pop())
+                            on.discard(part[-1])
+                        found = 0
+                        for one in part:
+                            if isinstance(one, tuple):
+                                found |= bits[one[0]]
+                            for to in steps[one]:
+                                found |= closed.get(to, 0)
+                        closed.update((one, found) for one in part)
+        planes = [sum(bits[key] for key, size in self.size.items() if size >> i & 1)
+                  for i in range(max(self.size.values(), default=0).bit_length())]
+        return closed, planes, {}
 
     def candidates(self, only=None):
         """The possible entries, best first. ``only``: no others than these functions."""
-        used_by = {}                # key -> functions (outside tests) that use it
+        users = {}                  # name -> functions (outside tests) that use it
         run_by = {}                 # key -> files that call it when run
         held_by = {}                # key -> files that mention it at module level (a table of handlers)
         for key, names in self.uses.items():
             if self.aside(self.funcs[key].module.relpath):
                 continue
-            for target in self.targets(names, key):
-                used_by.setdefault(target, set()).add(key)
+            for name in names:
+                if name in self.by_name:
+                    users.setdefault(name, set()).add(key)
+        by = {}                     # key -> the names it is called by
+        for name, keys in self.by_name.items():
+            for key in keys:
+                by.setdefault(key, []).append(name)
         for rel, top in self.top.items():
             if self.aside(rel):
                 continue
@@ -245,7 +306,7 @@ class _Scan:
             name = info.qualname.split(".")[-1]
             if info.is_method or name.startswith("__") or (only is not None and key not in only):
                 continue
-            callers = used_by.get(key, set())
+            callers = any(users.get(n, set()) - {key} for n in by[key])
             runs = sorted(run_by.get(key, ()))
             why = []
             if key in commands:
@@ -260,8 +321,8 @@ class _Scan:
                             "text": "registered by @%s" % info.decorators[0][:60]})
             if not why:
                 continue
-            reached = self.reach([key])
-            score = (3.0 * (len(reached) - 1) + sum(self.size[k] for k in reached) / 20.0
+            reached, statements = self.reach((), key)
+            score = (3.0 * (reached - 1) + statements / 20.0
                      + (30 if key in commands else 0) + (15 if runs else 0)
                      + (3 if info.doc else 0)
                      - (25 if name.startswith("_") else 0) - (40 if self.aside(rel) else 0))
@@ -269,7 +330,7 @@ class _Scan:
                 "entry": key, "kind": "function", "file": rel, "line": info.line,
                 "qualname": info.qualname, "doc": _first_sentence(info.doc),
                 "signature": _signature(info.node), "why": why,
-                "reach": {"functions": len(reached), "statements": sum(self.size[k] for k in reached)},
+                "reach": {"functions": reached, "statements": statements},
                 "aside": self.aside(rel), "private": name.startswith("_"), "score": round(score, 1),
             })
         covered = set()
@@ -282,14 +343,14 @@ class _Scan:
             if only is not None or rel in covered or not top["acts"] or (not top["guard"] and top["acts"] < 2):
                 continue
             mod = self.project.module(rel)
-            reached = self.reach(self.targets(top["called"]))
-            score = 3.0 * len(reached) + sum(self.size[k] for k in reached) / 20.0 + 10 \
+            reached, statements = self.reach(top["called"])
+            score = 3.0 * reached + statements / 20.0 + 10 \
                 - (40 if self.aside(rel) else 0)
             out.append({
                 "entry": rel, "kind": "script", "file": rel, "line": 1, "qualname": None,
                 "doc": _first_sentence(ast.get_docstring(mod.tree, clean=True) or ""), "signature": [],
                 "why": [{"kind": "script", "text": "top-level code that runs when the file is run"}],
-                "reach": {"functions": len(reached), "statements": sum(self.size[k] for k in reached)},
+                "reach": {"functions": reached, "statements": statements},
                 "aside": self.aside(rel), "private": False, "score": round(score, 1),
             })
         out.sort(key=lambda c: (-c["score"], c["file"], c["line"]))
@@ -301,7 +362,7 @@ class _Scan:
         for mod in self.modules:
             if self.aside(mod.relpath):
                 continue
-            for sub in ast.walk(mod.tree):
+            for sub in mod.nodes:
                 if not (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute)
                         and sub.func.attr in ("add_argument", "option")):
                     continue
@@ -323,7 +384,7 @@ class _Scan:
             if self.aside(mod.relpath):
                 continue
             seen = set()
-            for sub in ast.walk(mod.tree):
+            for sub in mod.nodes:
                 names = []
                 if isinstance(sub, ast.Import):
                     names = [a.name for a in sub.names]
@@ -409,7 +470,7 @@ def scan(root, limit=12, analyze=5, config=None):
         "schema": OVERVIEW_SCHEMA, "scannedAt": now_iso(),
         "project": {"name": os.path.basename(s.root), "files": len(s.modules),
                     "functions": len(s.funcs), "lines": sum(p["lines"] for p in parts),
-                    "truncated": s.truncated, "parseErrors": s.errors[:20]},
+                    "truncated": s.truncated, "away": len(s.project.away), "parseErrors": s.errors[:20]},
         "about": _about(s.root, s.modules, entries[0]["file"] if entries else None),
         "entries": entries,
         "moreEntries": max(0, len(main or candidates) - len(entries)),

@@ -7,8 +7,11 @@ analyzed project's files and environment variables cannot shadow this package.
 Nothing reachable from here imports or executes the analyzed project's code.
 """
 
+import gc
 import os
 import sys
+
+gc.set_threshold(200000, 50, 100)       # one command and it ends: looking through every parsed file again and again is a third of its time
 
 if "--hook" in sys.argv:
     sys.dont_write_bytecode = True      # the tool can itself be inside the reviewed project

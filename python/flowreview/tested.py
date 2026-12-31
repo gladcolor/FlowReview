@@ -25,21 +25,36 @@ from datetime import datetime, timezone
 
 from . import versions
 from .model import FlowReviewError
+from .project import in_the_cloud
 
 FILE = "tested.json"
 NAMES = 5000         # names of tests that passed which are kept
 
 
 def code_of(project):
-    """One digest over every Python file of the project: any edit makes a result an old one."""
+    """One digest over every Python file of the project: any edit makes a result an old one. A file whose
+    contents are only in the cloud counts by its size and time."""
     whole = hashlib.sha256()
     for rel in sorted(project.files()):
         try:
-            data = project.read(rel, 1 << 26)
+            st = os.stat(os.path.join(project.root, rel))
+            data = b"%d %d" % (st.st_size, st.st_mtime_ns) if in_the_cloud(st) else project.read(rel, 1 << 26)
         except OSError:
             data = b"?"
         whole.update(rel.encode("utf-8", "surrogatepass") + b"\0" + hashlib.sha256(data).digest())
     return whole.hexdigest()
+
+
+def _stood(project):
+    """The size and the time of every Python file."""
+    out = {}
+    for rel in project.files():
+        try:
+            st = os.stat(os.path.join(project.root, rel))
+            out[rel] = st.st_size, st.st_mtime_ns
+        except OSError:
+            out[rel] = None
+    return out
 
 
 def read(store, project):
@@ -157,7 +172,7 @@ def run(root, store, since="HEAD", scope="reach", python=None, say=print):
     files = files_of(result, project, scope)
     if not files:
         return None
-    before = code_of(project)
+    before, stood = code_of(project), _stood(project)
     # where a trace function is needed it is kept to what changed: it costs time
     cheap = sys.version_info >= (3, 12)
     watch = sorted(project.files()) if cheap else sorted(
@@ -175,8 +190,11 @@ def run(root, store, since="HEAD", scope="reach", python=None, say=print):
     for name in ("of", "why"):
         found["tests"].pop(name)
     found.pop("foreign")
+    after = Project(root)
+    code = code_of(after)
+    moved = code != before and _stood(after) != stood    # a file that was only in the cloud is fetched when a test loads it
     found.update(schema="flowreview.tested/1", at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                 scope=scope, files=files, watched=watch, code=before, moved=code_of(Project(root)) != before)
+                 scope=scope, files=files, watched=watch, code=before if moved else code, moved=moved)
     store.ensure()
     store.write_json(store.path("cache", FILE), found, compact=True)
     return found

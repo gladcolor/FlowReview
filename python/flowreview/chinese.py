@@ -138,6 +138,8 @@ TABLE = [
     ("{n#} file[s|] that [is|are] not Python changed and [is|are] not read: {l}", "有 {n} 个不是 Python 的文件变了，这里没有读：{l}"),
     ("{n#} Python file[s|] changed in folders that are not read as part of the project: {l}", "有 {n} 个 Python 文件变了，但所在的文件夹不算项目的一部分，没有读：{l}"),
     ("the project has more than {n#} Python files; the rest was not read", "项目的 Python 文件超过 {n} 个，其余的没有读"),
+    ("{n#} Python file[s|] changed and could not be read, since a check does not fetch what is only in the cloud: {l}", "有 {n} 个 Python 文件变了但没能读：内容只在云端，检查时不会去下载：{l}"),
+    ("{n#} other Python file[s|] could use what changed and [was|were] not read, since a check does not fetch what is only in the cloud: {l}", "另有 {n} 个 Python 文件可能用到改动的部分，但没有读：内容只在云端，检查时不会去下载：{l}"),
     # what was said about it (reportcheck.py)
     ("the report says it added `{a}`, and there is no such file", "报告说新增了 `{a}`，但没有这个文件"),
     ("the report says it changed `{a}`, and there is no such file", "报告说修改了 `{a}`，但没有这个文件"),
