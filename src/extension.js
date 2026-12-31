@@ -19,6 +19,7 @@ const refs = require('./refs');
 const { FlowPanel } = require('./panel');
 const { OverviewPanel } = require('./overview');
 const { CheckPanel, copyHook } = require('./check');
+const { Sweep } = require('./sweep');
 const { Watch } = require('./watch');
 const assistant = require('./assistant');
 const record = require('./record');
@@ -561,11 +562,22 @@ function activate(context) {
       CheckPanel.sourceChanged(files);
     }, 700);
   };
+  // the editor's own watcher misses some: what it did not tell of is looked for (sweep.js)
+  const followed = (root) => host.config().get('refreshOnSave', true) || host.watch.mode(root) !== 'off';
+  const sweep = host.sweep = new Sweep(() => (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath).filter(followed),
+    (files) => files.forEach((file) => schedule(vscode.Uri.file(file))), (line) => host.log(line));
+  const told = (uri) => {
+    schedule(uri);
+    sweep.told(uri.fsPath);
+  };
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.py');
-  watcher.onDidChange(schedule);
-  watcher.onDidCreate(schedule);
-  watcher.onDidDelete(schedule);
-  context.subscriptions.push(watcher);
+  watcher.onDidChange(told);
+  watcher.onDidCreate(told);
+  watcher.onDidDelete(told);
+  context.subscriptions.push(watcher, sweep,
+    vscode.workspace.onDidSaveTextDocument((doc) => { if (doc.uri.scheme === 'file' && doc.uri.fsPath.endsWith('.py')) sweep.saved(doc.uri.fsPath); }));
+  if (vscode.window.onDidChangeWindowState) context.subscriptions.push(vscode.window.onDidChangeWindowState((e) => { if (e.focused) sweep.look(); }));
+  sweep.begin();
   host.watch.begin().catch((e) => host.log('not watching: ' + e.message));
   // Stages regrouped from outside the canvas (an assistant using the command line) show up by themselves.
   const stageTimers = new Map();

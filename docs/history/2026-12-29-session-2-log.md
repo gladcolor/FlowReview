@@ -546,3 +546,29 @@ reload that folds the new card, and the check looked in between. It waits now, a
 canvas had not heard of a file written seconds after the window opened. I do not know why; it is in the handoff as open. Nothing of this is committed, pushed or installed; that is the owner's to say.
 
 **What the owner decided** (2026-12-31, morning, asked with two questions): "提交并推送 (Recommended)" and "帮我更新 (Recommended)".
+
+## 2026-12-31, morning: why 19 checks had failed
+
+I had written "I do not know why" and left it open. The harness named it as missing, and it was: a check that fails once and then passes has still said something.
+
+**What the logs said.** VS Code keeps the logs of the windows a run opens. In the window that failed, the extension wrote no `analyze` after the file was changed, so it had never been told of the change, some 24 seconds
+after the window opened. My guess in the handoff, "a few seconds, not watching yet", was too kind. In the logs of another window VS Code's file watcher had crashed (code 3221225477) and been started again. Why the event
+did not come in the first window I cannot say; that the editor can miss one is enough.
+
+**Why it matters.** The page would go on showing the verdict of the code before, and nobody would know. For a tool whose use is a quick check after every change that is the worst way to fail: quietly.
+It is a repair and not a feature, so what I told the owner (nothing new before they have tried it) stands.
+
+**What I did.** `src/sweep.js` looks at the time and size of the Python files in the open folders and tells what the editor did not. Decided on the way:
+
+- *Looking, not a second watcher.* A second watcher would rest on the same mechanism.
+- *The editor first.* A file written in the last three seconds is left alone, so that nothing is told twice.
+- *No file is opened*, so what is only in the cloud stays there.
+- *The cost bounds itself*: the wait is at least 50 times the length of a look. I first stopped at 20,000 entries. Then I measured four real folders (listing only): the largest has 22,833, so the one that needed it most would have been left out.
+  A look at it takes 0.4 s (1.3 s the first time) and never held the extension for more than 12 ms. The limit is 200,000 now.
+
+**Shown by:** seven new JavaScript tests, one of them the whole way with an editor that has gone deaf (changed, found, the page opens, the page follows the next change), and one new check in real VS Code, where the note of a file is set back as if nobody had told
+of it. With the telling taken out, three of the tests fail. My first try at taking it out had not changed the file, and the tests "passed"; I noticed because the script had said so. The failure itself I could not make happen again.
+
+**Now**: JS 267, real VS Code 47 of 47, the package built with the new file in it. Python (959) and acceptance (38) are from before; no Python has changed.
+
+**What the owner decided** (2026-12-31, asked with three questions): "提交并推送 (Recommended)", "帮我更新 (Recommended)", and on the undefined name in their other project "先给我看改法": show the change first, touch nothing.

@@ -16,7 +16,8 @@ First version.
   other than your own saving, the check is made, the verdict stands in the
   status bar and the page opens beside, without taking the keyboard
   (`flowReview.afterChange`: `open`, `status`, `off`). It shows what is new
-  since you last pressed *I have seen this*.
+  since you last pressed *I have seen this*. A change that VS Code does not tell its
+  extensions of is found as well, at the latest some 20 seconds later (longer in very large folders).
 - **What the program does now.** The page has the flow of every changed function
   step by step, with a value followed on a press; the parameters that steer it,
   before and now; what a run before the change and one after it really gave;

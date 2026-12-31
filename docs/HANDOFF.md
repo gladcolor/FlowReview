@@ -41,10 +41,11 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 959 tests (2 skipped), JS 260, acceptance 38 of 38, the package built and its content checked,
-real VS Code 1.151.1 46 of 46 checks, three times (twice from this folder, once from a copy on another disk). **One run before those, the first, had 27 of 46**: the canvas did not
-follow a file that was written a few seconds after the window opened, and nearly all the rest hangs on that step. The next runs passed on the same code. A likely reason is that
-VS Code was not watching the folder yet; it is not shown, and a change made in the first seconds of a window can be missed by the canvas if so. `test_beside.py` (22) also passed under
+**Verified on 2026-12-31**, on the code as it is: Python 959 tests (2 skipped), JS 267, acceptance 38 of 38 (Python and acceptance before `src/sweep.js` came; no Python has changed since), the package built and its content checked,
+real VS Code 1.151.1 47 of 47 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
+VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
+So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
+Why the event did not come in that one window is not known, and the failure was not made to happen again: the repair is shown with a watcher that was made deaf, not with that window. `test_beside.py` (22) also passed under
 Python 3.10 without pytest and 3.12 with it, where a real tensor of torch was tried too. The run with a real assistant (`--live`, 3 of 3) is from
 earlier that day, before `--beside`. The first use was rehearsed on the code as it is now (`--live … --first refactor|feature`, "The first use, with a real assistant" below): 3 of 3 each. `test_beside.py` also passed again under
 3.10 and 3.12. On 2026-12-29 `test_tested.py` also
@@ -60,6 +61,7 @@ rebase between two changes (an amended commit and a switch of the branch were tr
 mouse. The owner had this build installed on 2026-12-30 (22:16), and has not said anything about using it yet: **what they find comes before any new feature**.
 On the same evening they said yes to committing and pushing all of this. Every later commit is theirs to ask for again. What was
 repaired in the night to 2026-12-31 (false notices, the endless search for a name, Git asked twice) they had committed, pushed and installed the next morning.
+`src/sweep.js` came after that; they said yes to committing, pushing and installing it the same day.
 
 ### The quick check: what holds it together
 
@@ -108,6 +110,12 @@ repaired in the night to 2026-12-31 (false notices, the endless search for a nam
   the window was opened (`asked.mark`, `asked.moment`, `check-change --from auto`), else the last commit. Such a moment is
   void when its commit is not in the history of what is checked out. *Seen* is refused when the folder has moved on since the page
   was drawn (`stands`, `--expect`).
+- **The editor's word is not the only one** (`src/sweep.js`). Its file watcher misses changes now and then. The Python files of
+  the open folders are looked at by time and size, every 20 seconds, when the window gets the focus and after a save, and what
+  nobody told of goes the same way as an event. The wait is at least 50 times as long as a look takes (measured: some 10 ms here,
+  0.4 s in a folder of 23,000 entries), a file written in the last three seconds is left to the editor first, and a folder of more
+  than 200,000 entries to the editor alone; the log says so. It lists folders and opens no file. What it finds stands in the log as "the editor did not tell of". A change that keeps
+  both time and size is not seen.
 - **The page never takes the keyboard**, and once closed stays closed until there was a break of five
   minutes. Changes come in bursts: it looks after 2.5 seconds of quiet.
 - **Nothing runs by itself until the person turned it on**, in a modal question, for one call of their choosing.
@@ -1028,7 +1036,7 @@ Short, and none of it blocks working on the code.
   light theme was looked at only in the browser preview.
 - **The whole scenario in the isolated test mode** (`tools/run_integration.py` without `--attach`).
   It could not start while VS Code had an update staged; the runner detects that and falls back to `--attach`. Since 2026-12-30 it
-  starts: `--live` runs in it. The scenario of 46 checks has been run with `--attach` only.
+  starts: `--live` runs in it. The scenario of 47 checks has been run with `--attach` only.
 - **Scale.** PLUMB (about 1,600 steps) is the largest project tried. Its graph
   with data flow set to "all" is busy: a function with many long-lived
   variables gets many lanes. "bundled", the default now, is the answer to that.

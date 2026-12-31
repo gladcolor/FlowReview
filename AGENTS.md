@@ -64,11 +64,11 @@ what is done, what is verified, what is next). That is the whole handoff.
 ## Everyday commands (run from the repo root)
 
 ```bash
-python tools/run_tests.py            # all Python + JS tests (959 + 260; about 17 minutes, the JS ones two of them: they type commands into every shell found)
+python tools/run_tests.py            # all Python + JS tests (959 + 267; about 17 minutes, the JS ones two of them: they type commands into every shell found)
 python tools/run_tests.py python     # Python only; add a pattern: python "test_runs*.py"
 python tools/run_tests.py js         # JS only (uses VS Code's bundled Node)
 python tools/acceptance.py           # spec §8 end to end at the model level (38 checks)
-python tools/run_integration.py      # the extension in real VS Code (46 checks, takes pictures); --attach uses the running one;
+python tools/run_integration.py      # the extension in real VS Code (47 checks, takes pictures); --attach uses the running one;
                                      # --assistant codex also hands the scenario's change request to Codex in a terminal there
 python tools/run_integration.py --live <codex.exe> --keep out.json   # Codex really changes the demo while the extension watches, in a
                                      # VS Code of its own; prints what happened. Set TMP to a neutral folder first: the path is sent
@@ -130,7 +130,7 @@ the check reads that result as long as the code is the same. `beside.py` makes o
 is and on the version before the change, laid out in the temporary folder, so that the page has two sides from the first change on. The page is
 `src/check.js` and `media/check.js`. `src/watch.js` makes the check by itself after a change that
 was not saved by the person in the editor, says the verdict in the status bar and opens the page beside; it
-runs code only after the person turned that on. The flow of a changed function is
+runs code only after the person turned that on. `src/sweep.js` finds the changes the editor's file watcher did not tell of. The flow of a changed function is
 `python/flowreview/dataflow.py` (values followed in both versions, and what does not hold of them),
 its parameters and the sentences for its steps `account.py`, what kept runs show of both sides
 `outcome.py`; `media/checkflow.js` draws them (`tools/check.html?data=flow`, `&pick=impute_missing:3`).

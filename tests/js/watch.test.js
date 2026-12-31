@@ -53,7 +53,7 @@ async function host(t, settings) {
   await until(() => state.log.some((l) => /--mark start - \d/.test(l)), 'watching began');
   const page = () => api.CheckPanel.get(root);
   const still = () => new Promise((r) => setTimeout(r, 1500));
-  return { api, root, write, git, vscode, state, until, page, still, python, watch: api.watch };
+  return { api, root, write, git, vscode, state, until, page, still, python, watch: api.watch, deaf: () => stub.stop() };
 }
 
 test('an assistant changes a file: the page opens beside without taking the keyboard, with this change only, and the status bar says the verdict', async (t) => {
@@ -75,6 +75,23 @@ test('an assistant changes a file: the page opens beside without taking the keyb
   await until(() => /wrong/.test(state.status.text), 'the status bar says that it is wrong');
   assert.equal(state.panels.length, 1);
   assert.equal(page().data.verdict, 'fails');
+});
+
+test('the editor does not tell of a change: it is found, the page opens, and the page follows the next one', async (t) => {
+  const { write, until, page, state, still, watch, deaf } = await host(t);
+  const sweep = watch.host.sweep;
+  await sweep.look();
+  deaf();                                         // from here on nobody tells of anything
+  write('fit.py', ONE.replace('scale=2', 'scale=3'));
+  await still();
+  assert.equal(page(), null, 'as it was before: nothing happens');
+  Object.assign(sweep, { fresh: 300, every: 400 });
+  sweep.look();
+  await until(() => page() && page().data && !page().loading, 'the page opened');
+  assert.deepEqual(page().data.functions.map((f) => f.key), ['fit.py::run']);
+  assert.ok(state.log.some((l) => /did not tell of 1 changed file: fit\.py/.test(l)));
+  write('fit.py', ONE.replace('total = sum(rows)', 'summed = sum(rows)'));
+  await until(() => page().data.verdict === 'fails', 'the page follows');
 });
 
 test('what the person saves is theirs: nothing opens; and with "status" or "off" nothing opens either', async (t) => {

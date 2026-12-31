@@ -223,6 +223,27 @@ async function run() {
     assert.strictEqual(diff.verification[changedId].state, 'pending');
   });
 
+  await check('a change the editor did not tell of is found by looking at the folder', async () => {
+    const sweep = api.host.sweep;
+    await until(() => sweep.known.size, 'the first look at the folder');
+    await until(async () => { await sweep.look(); return !panel.loading; }, 'the canvas to be idle');
+    const known = Array.from(sweep.known.values())[0];
+    const [name, one] = Array.from(known).find(([file]) => file.endsWith('impute.py'));
+    known.set(name, Object.assign({}, one, { stamp: 'as it was' }));       // as if nobody had told of the change above
+    let read = 0;
+    panel.load = function (opts) {
+      if (opts.analyze) read += 1;
+      return Object.getPrototypeOf(panel).load.call(panel, opts);
+    };
+    try {
+      await until(async () => { await sweep.look(); return read; }, 'the canvas to read the source again', 15000);
+      await until(() => !panel.loading, 'the canvas to be idle');
+    } finally {
+      delete panel.load;
+    }
+    return known.size + ' files looked at';
+  });
+
   await realOnly('real webview: revealing the changed step opens its callee and shows the hatched revision bar', async () => {
     await sleep(300);
     panel.post({ type: 'reveal', nodeId: changedId });
