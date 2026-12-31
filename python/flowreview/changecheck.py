@@ -58,7 +58,7 @@ LEVELS = ("wrong", "look", "unseen")
 ORDER = ("syntax", "shift", "import", "name", "attribute", "call", "unpack", "flow-unset", "run-fails", "tests-fail", "tests-failed-before", "kept-fails",
          "asked-not-to", "asked-missing", "asked-beyond", "asked-untouched", "asked-value", "asked-same", "asked-unread",
          "result-empty", "report-value", "report-claim", "report-path", "report-name", "report-tests", "report-same", "report-unsaid",
-         "flow-input", "flow-back", "flow-key", "flow-gap", "flow-unread",
+         "import-gone", "flow-input", "flow-back", "flow-key", "flow-gap", "flow-unread",
          "defined-twice", "test-replaced", "test-removed", "test-skipped", "test-fewer", "test-hidden", "test-empty", "test-expectation", "stub", "placeholder", "random",
          "hidden-error", "guard", "condition", "value", "signature", "effect", "machine-path", "import-swapped", "library",
          "unused-argument", "unused-value", "unreachable", "unused-function",
@@ -747,6 +747,7 @@ class _Check:
                     order[b.key] = old
         self.undefined = {}
         now = problems.Problems(self.after, self.scan.files, order)
+        now.went = self._went()
         found = {}
         touched = {p for f in self.files for p in (f["path"], f.get("from")) if p and p.endswith(".py")}
         words = self._shaken()
@@ -777,10 +778,25 @@ class _Check:
                         self.say("look" if p["kind"] == "shift" else "unseen", p["kind"], p["text"], rel, p["line"],
                                  "%s::%s" % (rel, p["scope"]) if p["scope"] else None)
                     continue
+                if p["kind"] == "import-gone":               # the project no longer has it; what is installed is not known
+                    self.say("look", p["kind"], p["text"], rel, p["line"], "%s::%s" % (rel, p["scope"]) if p["scope"] else None)
+                    continue
                 if total[what] <= count[what] or (p["kind"] == "syntax" and any(o["kind"] == "syntax" for o in old)):
                     continue                                 # it was there, in a function that has another name now
                 self.say("wrong", p["kind"], p["text"], rel, p["line"], "%s::%s" % (rel, p["scope"]) if p["scope"] else None,
                          **({"name": p["name"]} if p["kind"] == "name" else {}))
+
+    def _went(self):
+        """``went(dotted, importer)``: the file that module was before the change, when it is not there any
+        more, and what it is called now, if anything; else None."""
+        gone = {f["path"]: None for f in self.files if f["status"] == "removed"}
+        gone.update((f["from"], f["path"]) for f in self.files if f["status"] == "renamed")
+        gone = {old: new for old, new in gone.items() if old.endswith(".py") and old not in self.after.files()}
+
+        def went(dotted, importer):
+            was = self.before.find_module(dotted, importer)
+            return (was.relpath, gone[was.relpath]) if was is not None and was.relpath in gone else None
+        return went if gone else None
 
     def _as_before(self, rel, first, problem):
         """Whether the statement a problem is in stood there before, letter for letter."""
@@ -1522,7 +1538,12 @@ class _Check:
 
     # -- the answer ---------------------------------------------------------------------------
     def unseen(self):
-        others = [f["path"] for f in self.files if not f["path"].endswith(".py") and (
+        inside = [f["path"] for f in self.files if f["status"] != "removed" and not self.sides["until"]["commit"] and os.path.isdir(os.path.join(self.after.root, f["path"]))]
+        if inside:                                           # a repository of its own, or a submodule: Git tells that it is another one, and no more
+            self.say("unseen", "other-files", "%s inside this folder changed and %s not read: %s. Open %s by itself to have it checked" % (
+                "a repository" if len(inside) == 1 else "%d repositories" % len(inside), "is" if len(inside) == 1 else "are",
+                ", ".join(inside[:6]) + (" and %d more" % (len(inside) - 6) if len(inside) > 6 else ""), "it" if len(inside) == 1 else "each"), files=inside)
+        others = [f["path"] for f in self.files if f["path"] not in inside and not f["path"].endswith(".py") and (
             not DOCUMENT.search(f["path"]) or (f.get("from") or "").endswith(".py")
             or any(os.path.basename(f["path"]) in m.source for m in self.scan.modules))]
         if others:
@@ -1745,7 +1766,9 @@ def verdict(result):
     if "wrong" in levels:
         return "fails"
     # where every step ran and the same call has no result any more, that speaks against it
-    return "unknown" if "unseen" in levels or _lead(result) else "holds"
+    # and an import of a file that is gone works only with a library nobody here knows of
+    lost = any(f["kind"] == "import-gone" for f in result["findings"])
+    return "unknown" if "unseen" in levels or lost or _lead(result) else "holds"
 
 
 def _lead(result):
@@ -1783,7 +1806,7 @@ def _summary(result, lead=None):
     if result["verdict"] == "fails":
         return "%s failed the check. %s." % (_n(counts["wrong"], "thing"), what[0].upper() + what[1:])
     look = " %s worth a look." % _n(counts["look"], "place is", "places are") if counts["look"] else ""
-    if not any(f["level"] == "unseen" for f in result["findings"]):
+    if not any(f["level"] == "unseen" or f["kind"] == "import-gone" for f in result["findings"]):
         if not changed:
             return "It is the same program: only words, layout or names changed." + look
         if not code_changed:
@@ -1800,6 +1823,17 @@ def _summary(result, lead=None):
         return "%s on this code, which does not show everything that changed (see “Not seen”). %s.%s%s" % (
             _n(ran["passed"], "test passes", "tests pass"), what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result), look)
     return "Nothing wrong was found by reading; whether it does what it should is not shown. %s.%s%s" % (what, _same_call(result), look)
+
+
+def left(result, moment):
+    """The moment to compare with does not count on this branch (``asked.left``), and only what is not
+    committed was looked at: that must be said, and it shows nothing of the rest."""
+    result["since"]["left"] = moment
+    if result["verdict"] == "holds":
+        result["verdict"] = "unknown"
+        said = "Nothing is changed that is not committed." if result["summary"] == "Nothing changed." else result["summary"]
+        result["summary"] = said + " What is committed already was not looked at."
+    return result
 
 
 def check(root, since="HEAD", until=None, store=None, report=None, against=(), asked=None, was=None, flows=False):

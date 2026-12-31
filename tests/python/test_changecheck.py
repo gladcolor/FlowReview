@@ -71,6 +71,9 @@ class ChangeCase(ProjectCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.decode("utf-8").strip()
 
+    def path(self, rel):
+        return os.path.join(self.root, *rel.split("/"))
+
     def commit(self, message):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)

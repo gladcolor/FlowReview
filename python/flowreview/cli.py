@@ -500,7 +500,7 @@ def cmd_check_change(args):
         del result["since"]["asked"]
         result["since"].update(moment=then["moment"], at=then["at"])
     elif args.moment and args.since == "HEAD" and asked.left(args.root):
-        result["since"]["left"] = asked.left(args.root)       # there is a moment, and it does not count here: that has to be said
+        changecheck.left(result, asked.left(args.root))
     if args.flows and not args.until:
         result["stands"] = stands if stands and asked.digest(args.root) == stands else None
     if args.text:
@@ -606,10 +606,11 @@ def _hook(args, heard):
             told = changecheck.text(result, limit=8, brief=True, lang=args.lang)
             what = [result["files"], result["functions"], told]
         except FlowReviewError as exc:
-            if exc.code != "git-missing":
-                return ""
-            told = what = "没有检查：Git 里没有可以对照的版本。先提交一个你信得过的版本，下一次改动就会与它对照。" if args.lang == "zh" else \
-                "NOT CHECKED. %s. Commit a version you trust, and the next change is checked against it." % exc.message
+            if exc.code != "git-missing":       # an assistant whose change nobody checked is not one whose change holds
+                told = what = ("没有检查：%s" if args.lang == "zh" else "NOT CHECKED. %s") % exc.message
+            else:
+                told = what = "没有检查：Git 里没有可以对照的版本。先提交一个你信得过的版本，下一次改动就会与它对照。" if args.lang == "zh" else \
+                    "NOT CHECKED. %s. Commit a version you trust, and the next change is checked against it." % exc.message
         mark = hashlib.sha256(json.dumps([note and note["turn"], what], sort_keys=True).encode()).hexdigest()
         last = asked.place(root, "hook")
         if asked.read(last, 64) == mark:

@@ -415,7 +415,7 @@
     if (state.error) {
       const git = state.error.code === 'git-missing';
       add(wrap, h('header', { class: 'ov-head' }, h('h1', { text: git ? t('No earlier version to compare with') : t('The check could not be made') }),
-        h('p', { class: git ? 'ov-about' : 'ov-about ov-error', text: git ? t('The check reads the last version from Git, and Git has none of this folder. Commit a version you trust, then let the change be made.') : state.error.message }),
+        h('p', { class: git ? 'ov-about' : 'ov-about ov-error', text: git ? t('The check reads the last version from Git, and Git has none of this folder. Commit a version you trust, then let the change be made. When this folder holds several projects, open the folder of one of them instead.') : state.error.message }),
         h('div', { class: 'ov-actions' }, h('button', { class: 'btn', type: 'button', text: t('Check again'), onclick: () => post({ type: 'again' }) }),
           git ? null : h('button', { class: 'btn quiet', type: 'button', text: t('Compare with…'), onclick: () => post({ type: 'compare' }) }), busy)));
     } else if (!d) {

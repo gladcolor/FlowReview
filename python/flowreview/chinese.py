@@ -20,6 +20,12 @@ TABLE = [
     # what must fail (problems.py)
     ("nothing defines `{a}`: no import, no assignment, not part of Python", "`{a}` 没有定义：没有导入，没有赋值，也不是 Python 自带的"),
     ("`{a}` is imported from {b}, which does not define it", "从 {b} 导入 `{a}`，但那里没有定义它"),
+    ("`{a}` is imported from {b}, and that file is gone: this fails, unless an installed library has the same name", "`{a}` 是从 {b} 导入的，而这个文件已经没有了：除非装了同名的库，否则运行到这里会出错"),
+    ("`{a}` is imported from {b}, and that file is called {c} now: this fails, unless an installed library has the same name", "`{a}` 是从 {b} 导入的，而这个文件现在叫 {c}：除非装了同名的库，否则运行到这里会出错"),
+    ("`{a}` is imported from {b}, and that file is gone: this fails", "`{a}` 是从 {b} 导入的，而这个文件已经没有了：运行到这里会出错"),
+    ("`{a}` is imported from {b}, and that file is called {c} now: this fails", "`{a}` 是从 {b} 导入的，而这个文件现在叫 {c}：运行到这里会出错"),
+    ("a repository inside this folder changed and is not read: {a}. Open it by itself to have it checked", "这个文件夹里另有一个仓库改动了，但没有读：{a}。单独打开它才能检查"),
+    ("{n#} repositories inside this folder changed and are not read: {a}. Open each by itself to have it checked", "这个文件夹里另有 {n} 个仓库改动了，但没有读：{a}。分别单独打开才能检查"),
     ("the project has no module `{a}` ({b} has no `{c}`)", "项目里没有模块 `{a}`（{b} 下没有 `{c}`）"),
     ("{a} does not define `{b}`", "{a} 里没有定义 `{b}`"),
     ("`{a}` takes no arguments: {b} has no `__init__`", "`{a}` 不接受参数：{b} 没有 `__init__`"),
@@ -175,6 +181,8 @@ TABLE = [
     ("{n#} number[s|] in it [was|were] not looked up: name the files the results are in", "其中的 {n} 个数字没有核对：请指明结果在哪些文件里"),
     # the words of the summary
     ("Nothing changed.", "没有任何改动。"),
+    ("Nothing is changed that is not committed.", "没有尚未提交的改动。"),
+    ("What is committed already was not looked at.", "已经提交的改动没有查看。"),
     ("Nothing changed in the project.", "项目没有任何改动。"),
     ("{n#} thing[s|] to look at.", "有 {n} 处要看。"),
     ("{n#} thing[s|] failed the check.", "{n} 处没有通过检查。"),

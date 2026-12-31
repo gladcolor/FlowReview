@@ -57,7 +57,7 @@ def git(root, *args, feed=None, timeout=60, why=None):
     with other line ends count as changed, and a folder Git was told to trust is refused.
     ``why``: a list that takes what Git says when it fails."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_") or k == "GIT_CEILING_DIRECTORIES"}
-    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+    env.update(LANGUAGE="en", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
     program = _program()
     if not program:
         return None
@@ -72,7 +72,8 @@ def git(root, *args, feed=None, timeout=60, why=None):
                 why.append(type(error).__name__)
             return None
         if done.returncode and why is not None:
-            why.extend(done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:])
+            said = done.stderr.decode("utf-8", "replace").strip().splitlines()
+            why.extend([line for line in said if line.startswith("fatal:")][:1] or said[-1:])     # advice can follow
         return done.stdout if done.returncode == 0 else None
 
     if args[0] in ("diff", "archive"):
@@ -98,7 +99,12 @@ def _words(data):
 
 
 def commit_of(root, ref):
-    top = git(root, "rev-parse", "--show-toplevel")
+    why = []
+    top = git(root, "rev-parse", "--show-toplevel", why=why)
+    if top is None and not _program():
+        raise FlowReviewError("git-failed", "Git was not found on this machine, so there is no earlier version to compare with")
+    if top is None and why and "not a git repository" not in why[-1].lower():
+        raise FlowReviewError("git-failed", "Git does not read %s: %s" % (root, why[-1]))
     if top is None:
         raise FlowReviewError("git-missing", "%s is not in a Git repository, so there is no earlier version to "
                                              "compare with" % root)
@@ -106,6 +112,8 @@ def commit_of(root, ref):
     if not any(os.path.normcase(str(p)) == os.path.normcase(top) for p in (Path(os.path.realpath(root)), *Path(os.path.realpath(root)).parents)):
         raise FlowReviewError("git-failed", "the repository of %s says that its files are in another folder: %s" % (root, top))
     found = None if ref.startswith("-") else git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    if not found and ref == "HEAD":
+        raise FlowReviewError("git-missing", "nothing is committed in %s yet, so there is no earlier version to compare with" % root)
     if not found:
         raise FlowReviewError("commit-missing", "Git knows no commit `%s` here" % ref, ref=ref)
     return found.decode("ascii").strip()
@@ -328,14 +336,32 @@ def _then(folder, path, few):
     return {"mark": _mark(full, few)}
 
 
+def _inner(path, most=20000):
+    """What tells whether a repository inside this one is the same later: its commit, and the size and
+    time of its Python files, for what is not committed there. Nothing in it is opened."""
+    head = git(path, "rev-parse", "--verify", "HEAD") or b""
+    known, count = hashlib.sha256(head), 0
+    for folder, inside, names in os.walk(path):
+        inside[:] = sorted(d for d in inside if not d.startswith(".") and d not in SKIP_DIRS)
+        count += len(names) + len(inside)
+        if count > most:
+            return hashlib.sha256(head).hexdigest()
+        for name in sorted(n for n in names if n.endswith(".py")):
+            try:
+                st = os.lstat(os.path.join(folder, name))
+            except OSError:
+                continue
+            known.update(("\0%s\0%d\0%d" % (os.path.relpath(os.path.join(folder, name), path), st.st_size, st.st_mtime_ns)).encode("utf-8", "surrogatepass"))
+    return known.hexdigest()
+
+
 def _mark(path, few):
     """What tells whether a file is the same later: its contents, or size and time for a large one
     and for one whose contents are not on this machine."""
     try:
         st = os.lstat(path)
         if stat.S_ISDIR(st.st_mode) and os.path.exists(os.path.join(path, ".git")):
-            head = git(path, "rev-parse", "--verify", "HEAD")
-            return head.decode("ascii").strip() if head else None
+            return _inner(path)
         if stat.S_ISREG(st.st_mode) and st.st_size <= SMALL and few[0] > 0 and not getattr(st, "st_file_attributes", 0) & CLOUD:
             few[0] -= 1
             with open(path, "rb") as f:

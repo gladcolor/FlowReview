@@ -183,6 +183,7 @@ class Problems:
         self._modules = {}
         self._found = {}
         self._set_outside = None
+        self.went = None                             # which file a module was before the change, when that is gone (changecheck.py)
 
     # -- what modules define ------------------------------------------------
     def module(self, mod):
@@ -508,6 +509,17 @@ class _Walk:
         return out
 
     # -- imports ---------------------------------------------------------------
+    def lost(self, node, dotted):
+        """True, and said so, when the module was a file of the project before the change and is none now."""
+        was = self.p.went(dotted, self.mod) if self.p.went else None
+        if not was or self.p.find(dotted, self.mod):
+            return False
+        file, now = was
+        sure = isinstance(node, ast.ImportFrom) and node.level   # by a dot, from the folder it is in: that is no library
+        self.say("import" if sure else "import-gone", node, dotted, "`%s` is imported from %s, and that file is %s: this fails%s" % (
+            dotted, file, "called %s now" % now if now else "gone", "" if sure else ", unless an installed library has the same name"))
+        return True
+
     def imported(self, node):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -518,6 +530,9 @@ class _Walk:
                 continue
             found = self.p.find(binding.module, self.mod)
             if not found:
+                inside = binding.module + "." + (binding.name or "")     # of a folder without `__init__`
+                if self.p.find(inside, self.mod) or self.lost(node, inside):
+                    continue
                 if not self.module_there(node, binding.module):
                     return
                 continue
@@ -539,7 +554,11 @@ class _Walk:
     def module_there(self, node, dotted):
         """False, and said so, when a package of the project has no such module."""
         mod, rest = self.p.own_package(dotted, self.mod)
-        if mod is None or not rest or dotted.split(".")[0] in STDLIB:
+        if dotted.split(".")[0] in STDLIB:
+            return True
+        if mod is None:
+            return not self.lost(node, dotted)
+        if not rest:
             return True
         if mod.error or not mod.is_package_init or self.p.module(mod).dynamic or self.p.beside(mod, rest[0]):
             return True

@@ -168,7 +168,7 @@ class Watch {
           if (!st.once && !st.retry && this.active(st)) {
             st.retry = true;
             this.schedule(st);
-          }
+          } else if (!st.once) this.unchecked(st.root, err);
           this.host.log('not checked: ' + err.message);
         }
       } while (st.once);
@@ -192,15 +192,35 @@ class Watch {
     try {
       data = await this.host.cli(root, checkArgs(this.host, { moment: 'auto' }));
     } catch (err) {
-      this.hide(root);
       if (err.code !== 'git-missing' && err.code !== 'commit-missing') throw err;
-      return;                                           // nothing to compare with: the page says so when it is asked for
+      if (st.outside) this.unchecked(root, err);        // nothing to compare with
+      else this.hide(root);
+      return;
     }
     if (st.once || revision !== st.revision || !this.active(st)) return;                                // it has changed again meanwhile
     if (CheckPanel.get(root) && !CheckPanel.get(root).until) return;
     const something = data.findings.length || data.functions.some((f) => f.behaviour);
     if (something && outside && !st.closed && !page && this.mode(root) === 'open') await CheckPanel.open(this.host, root, { data, aside: true });
     else this.told(root, data, data.findings);
+  }
+
+  /** The code was changed and nobody checked it: an empty place in the status bar would pass for "nothing wrong". */
+  unchecked(root, err) {
+    if (!this.active(this.of(root))) return;
+    const zh = this.host.language() === 'zh';
+    const none = err.code === 'git-missing' || err.code === 'commit-missing';
+    this.say(root, zh ? '$(question) 改动未检查' : '$(question) Change not checked', !none ? err.message
+      : zh ? 'Git 里没有这个文件夹的旧版本，所以查不了这里的改动。请打开单个项目自己的文件夹，或先提交一个你信得过的版本。'
+        : 'Git has no earlier version of this folder, so what is changed here cannot be checked. Open the folder of one project, or commit a version you trust.');
+  }
+
+  say(root, text, tooltip, background) {
+    this.shown = key(root);
+    this.item.text = text;
+    this.item.tooltip = 'Flow Review, ' + path.basename(root) + '\n' + tooltip;
+    this.item.backgroundColor = background;
+    this.item.command = { command: 'flowReview.checkChange', title: 'What changed', arguments: [root] };
+    this.item.show();
   }
 
   /** What the last check of this folder said, in the status bar. */
@@ -212,19 +232,19 @@ class Watch {
     const look = open.filter((f) => f.level === 'look').length;
     const functions = data.functions.filter((f) => f.behaviour).length;
     st.told = !!(functions || open.length);
+    const summary = (zh && data.summaryShown) || data.summary;
+    if (!st.told && data.since && data.since.left && this.mode(root) !== 'off') {       // another branch: what is committed on it was not looked at
+      return this.say(root, zh ? '$(question) 改动：已提交的未查看' : '$(question) Change: commits not looked at', summary);
+    }
     if (!st.told || this.mode(root) === 'off') {
       if (this.shown === key(root)) this.item.hide();
       return;
     }
-    this.shown = key(root);
-    this.item.text = wrong ? (zh ? '$(error) 改动：' + wrong + ' 处不对' : '$(error) Change: ' + wrong + ' wrong')
+    this.say(root, wrong ? (zh ? '$(error) 改动：' + wrong + ' 处不对' : '$(error) Change: ' + wrong + ' wrong')
       : look ? (zh ? '$(eye) 改动：' + look + ' 处要看' : '$(eye) Change: ' + look + ' to look at')
         : data.verdict === 'holds' ? (zh ? '$(pass) 改动：成立' : '$(pass) Change: holds')
-          : zh ? '$(git-compare) 改动：' + functions + ' 处，未见有错' : '$(git-compare) Change: ' + functions + ' changed, nothing wrong found';
-    this.item.tooltip = 'Flow Review, ' + path.basename(root) + '\n' + ((zh && data.summaryShown) || data.summary);
-    this.item.backgroundColor = wrong ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
-    this.item.command = { command: 'flowReview.checkChange', title: 'What changed', arguments: [root] };
-    this.item.show();
+          : zh ? '$(git-compare) 改动：' + functions + ' 处，未见有错' : '$(git-compare) Change: ' + functions + ' changed, nothing wrong found',
+    summary, wrong ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined);
   }
 
   /** The page was closed by the person: while the same work goes on it does not come back by itself. */

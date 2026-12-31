@@ -41,7 +41,7 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 966 tests (2 skipped), JS 268, acceptance 38 of 38, the package built and its content checked,
+**Verified on 2026-12-31**, on the code as it is: Python 978 tests (2 skipped), JS 270, acceptance 38 of 38, the package built and its content checked,
 real VS Code 1.151.1 47 of 47 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
@@ -61,11 +61,18 @@ On the same evening they said yes to committing and pushing all of this. Every l
 repaired in the night to 2026-12-31 (false notices, the endless search for a name, Git asked twice) they had committed, pushed and installed the next morning.
 `src/sweep.js` came after that; they said yes to committing, pushing and installing it the same day.
 The repair of the kept moments (a rebase or `--amend` hid a change, "After every change" below) is later still; they said yes to committing, pushing and installing that too, the same day.
+What had passed in silence (`tests/python/test_quiet.py`, "Nothing changed" below) was repaired after that; they said yes to committing, pushing and installing it, and that they have not tried the page yet.
 
 ### The quick check: what holds it together
 
+- **"Nothing changed" and an empty status bar are claims too.** On 2026-12-31 some twenty ways a wrong change can arrive were tried, each in a
+  repository of its own (`tests/python/test_quiet.py` has those that had been told wrongly). A folder without Git, a refusal of Git and a check that failed twice are said in the
+  status bar ("Change not checked", `Watch.unchecked`) and by the hook ("NOT CHECKED"). A repository inside the folder is noticed when its Python files change (`versions._inner`), and not read. An
+  import of a file that is gone is named with its line (`import-gone`): to look at, because a library of that name may be meant, and never "holds" while it is there.
+  **What still passes in silence:** a change in a folder Git ignores; a submodule whose files changed without a commit in it, when it was clean before. A notebook that still calls a function
+  the old way is not told either, only that notebooks are not read when one of them changed.
 - **Three levels; two decide.** `wrong` makes the verdict "does not hold",
-  `unseen` makes it "cannot tell", `look` decides nothing. An intended change
+  `unseen` makes it "cannot tell", `look` decides nothing (but `import-gone` rules out "holds"). An intended change
   of a value is not a defect.
 - **Silence where reading cannot settle it** (`problems.py`). A false "wrong"
   costs more than a missed one. When you add a rule, run it over real history
@@ -110,7 +117,8 @@ The repair of the kept moments (a rebase or `--amend` hid a change, "After every
   while its commit is in the history of what is checked out, and also after that on the branch it was kept on: the commit was
   written again (`--amend`, a rebase, one that has stopped half way too), and what was changed on the way is still new. **Until 2026-12-31 it was void then**, and a wrong
   change that was committed and rebased was told as "Holds. Nothing changed."; the hook of an assistant was silent for the same reason.
-  On another branch it is void, and `since.left` has it: the text and the page say that only what is not committed is told. *Seen* is refused when the folder has moved on since the page
+  On another branch it is void, and `since.left` has it: the text and the page say that only what is not committed is told, the status bar
+  says "commits not looked at", and the verdict is never "holds" (`changecheck.left`). *Seen* is refused when the folder has moved on since the page
   was drawn (`stands`, `--expect`).
 - **The editor's word is not the only one** (`src/sweep.js`). Its file watcher misses changes now and then. The Python files of
   the open folders are looked at by time and size, every 20 seconds, when the window gets the focus and after a save, and what

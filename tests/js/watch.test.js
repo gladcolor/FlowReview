@@ -56,6 +56,34 @@ async function host(t, settings) {
   return { api, root, write, git, vscode, state, until, page, still, python, watch: api.watch, deaf: () => stub.stop() };
 }
 
+test('a change that cannot be checked is said to be that, and a commit makes it one that can', async (t) => {
+  const { root, write, git, until, page, state, watch } = await host(t);
+  fs.renameSync(path.join(root, '.git'), path.join(root, '..', 'git kept'));
+  write('fit.py', ONE.replace('total = sum(rows)', 'summed = sum(rows)'));
+  await until(() => state.status.visible && /Change not checked/.test(state.status.text), 'the status bar says that nobody checked it');
+  assert.match(state.status.tooltip, /Open the folder of one project/);
+  assert.equal(page(), null);
+  git('init', '-q');                                                          // a repository without a commit: the same
+  write('fit.py', ONE.replace('scale=2', 'scale=5'));
+  await watch.look(watch.of(root));
+  assert.match(state.status.text, /Change not checked/);
+  fs.rmSync(path.join(root, '.git'), { recursive: true, force: true, maxRetries: 5 });
+  fs.renameSync(path.join(root, '..', 'git kept'), path.join(root, '.git'));
+  write('fit.py', ONE.replace('total = sum(rows)', 'summed = sum(rows)'));
+  await until(() => page() && page().data && /1 wrong/.test(state.status.text), 'it is checked now');
+});
+
+test('the assistant goes to a branch of its own and commits there: the status bar does not stay empty', async (t) => {
+  const { root, write, git, until, page, state, watch } = await host(t);
+  git('commit', '-q', '-a', '-m', 'second');
+  await watch.host.cli(root, ['check-change', '--mark', 'start']);
+  git('checkout', '-q', '-b', 'fix', 'HEAD~1');
+  write('fit.py', ONE.replace('total = sum(rows)', 'summed = sum(rows)'));
+  git('commit', '-q', '-a', '-m', 'on a branch of its own');
+  await until(() => state.status.visible && /commits not looked at/.test(state.status.text), 'the status bar says what was not looked at');
+  assert.equal(page(), null, 'going to another branch opens no page');
+});
+
 test('an assistant changes a file: the page opens beside without taking the keyboard, with this change only, and the status bar says the verdict', async (t) => {
   const { write, until, page, state } = await host(t);
   assert.equal(page(), null);

@@ -61,7 +61,7 @@
     'Kept scenario': '保留的场景',
     'No earlier version to compare with': '没有可以对比的旧版本',
     'The check could not be made': '检查没有完成',
-    'The check reads the last version from Git, and Git has none of this folder. Commit a version you trust, then let the change be made.': '检查从 Git 读取上一个版本，而 Git 里没有这个文件夹的旧版本。先提交一个你信得过的版本，再让助手去改。',
+    'The check reads the last version from Git, and Git has none of this folder. Commit a version you trust, then let the change be made. When this folder holds several projects, open the folder of one of them instead.': '检查从 Git 读取上一个版本，而 Git 里没有这个文件夹的旧版本。先提交一个你信得过的版本，再让助手去改。如果这个文件夹里有好几个项目，请改为打开其中一个项目自己的文件夹。',
     'Check again': '重新检查',
     'Checked at {time}': '检查于 {time}',
     'I have seen this': '看过了',

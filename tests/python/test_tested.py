@@ -267,6 +267,17 @@ class WhatLeavesNoStep(TestedCase):
         self.changed(expect=5)
         self.changed("--tests", "all", expect=0)
 
+    def test_a_file_that_is_gone_and_is_still_imported_where_no_test_comes(self):
+        self.write({"app/old.py": "def unused():\n    return 1\n", "app/rare.py": "from app.old import unused\n", "tool.py": "import helper\n", "helper.py": "N = 1\n"})
+        self.commit("files to be removed")
+        os.remove(os.path.join(self.root, "helper.py"))
+        self.changed("--tests", "all", expect=5)              # every test passes, and it is no "holds"
+        result = self.result()
+        self.assertEqual((result["verdict"], [f["file"] for f in self.of(result, "import-gone")]), ("unknown", ["tool.py"]))
+        self.assertNotIn("nothing speaks against it", result["summary"])
+        os.remove(os.path.join(self.root, "app", "old.py"))   # out of a package of the project: that is sure
+        self.assertEqual([(f["level"], f["file"]) for f in self.of(self.result(), "import")], [("wrong", "app/rare.py")])
+
     def test_an_import_that_changed_needs_the_file_to_be_loaded(self):
         self.swap("app/stats.py", "import csv", "import csv\nimport math")
         found = self.texts(self.result())

@@ -442,7 +442,7 @@ class GitReview(ChangeCase):
     def test_no_commit(self):
         self.git("checkout", "--orphan", "empty")
         for args in [("--mark", "start"), ("--from", "auto", "--flows")]:
-            self.assertEqual(self.cli("check-change", *args, expect_ok=False)["error"]["code"], "commit-missing")
+            self.assertEqual(self.cli("check-change", *args, expect_ok=False)["error"]["code"], "git-missing")
 
     def test_hidden_in_steps_signatures_and_findings(self):
         body = "def f(x, password='%s'):\n    api_key = '%s'\n    return fetch(x, auth_token='%s')\n"

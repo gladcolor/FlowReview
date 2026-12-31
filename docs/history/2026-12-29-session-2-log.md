@@ -596,3 +596,28 @@ is not followed by the static analysis, so the run on the new code is not matche
 **Now**: Python 966 (2 skipped), JS 268, acceptance 38 of 38, real VS Code 47 of 47. In the full run one test failed, the new one about `--beside`: I had expected more of the page than it can know, and then written the verdict's name wrongly. It was corrected twice and its file run again by itself.
 
 **What the owner decided** (2026-12-31, asked with two questions): "提交、推送并更新 (Recommended)", and for the undefined name in their other project "改，并补一个测试 (Recommended)".
+
+## 2026-12-31, evening: what else passes in silence
+
+The rebase was committed (`ec4a850`), pushed and installed, and the owner's other project got its two lines and a test (not committed there). One item of the list "not verified" had hidden a serious miss, so I asked the question
+in general: in which ways can a wrong change arrive and the check says that all is well, or nothing? I made some twenty repositories, one for each way an assistant works (rename, delete, squash, stash, a branch of its own, a repository inside,
+other encodings, notebooks, no Git), put the same wrong change into each, and read the verdicts. Most were right. These were not:
+
+| Case | It said | Now |
+|---|---|---|
+| A module is deleted or renamed, and another file still imports it | that a file is gone; not where it is still imported | the line, `import-gone`: to look at, since a library of that name may be meant; "wrong" where it is imported by a dot or out of a package of the project. Never "holds" |
+| A folder without Git, or one that holds several projects | nothing: the status bar was empty | "Change not checked", with what to do |
+| Git refuses the folder, or is not there | "not in a Git repository", and the hook was silent | what Git said; the hook says "NOT CHECKED" |
+| The assistant commits on a branch of its own | "Holds. Nothing changed.", with a sentence beside it since this afternoon | "Cannot tell", and the status bar says that commits were not looked at |
+| A repository inside the folder, changed and not committed there | "Holds. Nothing changed." | it is named, with the advice to open it by itself |
+
+**Left as they are, and written down:** a folder Git ignores; a clean submodule whose files change; a notebook that calls a function the old way.
+
+**The new rule on real history**, before it stayed: the 301 commits of the three projects again, Git objects only. It never spoke, so there is no false notice, and no true one either: that it finds something is shown by the tests only.
+One commit had 24 findings more than last time: it was the one whose replay had failed then.
+
+**A mistake on the way**: I had the whole test run going when I saw that a notice "to look at" does not keep the verdict from being "holds". With every test green, the import of a vanished file would have been a green answer. I stopped the run, repaired that, and ran everything again.
+
+**Now**: Python 978 (2 skipped), JS 270, acceptance 38 of 38, real VS Code 47 of 47, the package built.
+
+**What the owner decided** (2026-12-31, asked with two questions): "提交、推送并更新 (Recommended)"; and whether they had tried the page: "还没试".
