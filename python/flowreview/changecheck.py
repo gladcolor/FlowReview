@@ -18,6 +18,7 @@ missing. No finding is a guess of a model, and nothing here runs the project or 
 from __future__ import annotations
 
 import ast
+import bisect
 import os
 import re
 from collections import Counter
@@ -26,7 +27,7 @@ from . import account, chinese, consts, dataflow, outcome, problems, reportcheck
 from . import steps as code
 from .analyzer import (BENIGN_DECORATORS, COMMON_METHOD_NAMES, DYNAMIC_EXTERNAL, ENV_CALLS, IO_METHOD_WRITE,
                        IO_WRITE)
-from .project import STDLIB
+from .project import STDLIB, every
 from .scan import _Scan, _console_scripts
 from .versions import Folder, pair
 
@@ -77,7 +78,7 @@ def _set_in(a, b, item):
         for step in unit.steps if unit is not None else ():
             if step.line in lines or a is None or b is None:
                 for part in step.parts:
-                    for sub in ast.walk(part) if isinstance(part, ast.AST) else ():
+                    for sub in every(part) if isinstance(part, ast.AST) else ():
                         if isinstance(sub, ast.Name) and isinstance(sub.ctx, (ast.Store, ast.Del)):
                             yield sub.id
 
@@ -288,7 +289,7 @@ def _quiet(handler):
     if not broad:
         return False
     for stmt in handler.body:
-        for node in ast.walk(stmt):
+        for node in every(stmt):
             if isinstance(node, ast.Raise):
                 return False
             if isinstance(node, ast.Call) and (consts.dotted(node.func) or "") in ("sys.exit", "exit", "quit", "os._exit"):
@@ -301,7 +302,7 @@ def facts(unit, project):
     out = []
     from .project import import_bindings
     local = {}
-    nodes = [n for stmt in unit.body for n in ast.walk(stmt)]
+    nodes = [n for stmt in unit.body for n in every(stmt)]
     for node in nodes:
         if isinstance(node, (ast.Import, ast.ImportFrom)) and unit.kind == "function":
             local.update((k, v) for k, v in import_bindings(node, unit.mod.package_parts()) if k != "*")
@@ -381,7 +382,7 @@ def _stub(unit, was=0):
     if isinstance(only, ast.Return):
         takes = [a.arg for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs if a.arg not in ("self", "cls")]
         value = only.value
-        fixed = value is None or not any(isinstance(n, (ast.Name, ast.Call, ast.Attribute, ast.Lambda)) for n in ast.walk(value))
+        fixed = value is None or not any(isinstance(n, (ast.Name, ast.Call, ast.Attribute, ast.Lambda)) for n in every(value))
         if fixed and (takes or was >= 3):
             return "it returns `%s` whatever %s%s" % (code._said(value) or "None", "it is given" if takes else "there is",
                                                       ", and had %d steps before" % was if was >= 3 else "")
@@ -389,7 +390,7 @@ def _stub(unit, was=0):
 
 
 def _loads(node):
-    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Load, ast.Del))}
+    return {n.id for n in every(node) if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Load, ast.Del))}
 
 
 def _idle(unit):
@@ -399,16 +400,16 @@ def _idle(unit):
     read |= dataflow.grown(node)
     if "locals" in read or "vars" in read or "eval" in read or "exec" in read:
         return {}, {}
-    declared = {n for s in ast.walk(node) if isinstance(s, (ast.Global, ast.Nonlocal)) for n in s.names}
+    declared = {n for s in every(node) if isinstance(s, (ast.Global, ast.Nonlocal)) for n in s.names}
     arguments = {a.arg: a for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs
                  if a.arg not in read and not a.arg.startswith("_") and a.arg not in ("self", "cls")}
     values = {}
-    for stmt in ast.walk(node):
+    for stmt in every(node):
         target = stmt.targets[0] if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 else \
             stmt.target if isinstance(stmt, ast.AnnAssign) and stmt.value is not None else None
         if isinstance(target, ast.Name) and target.id not in read | declared and not target.id.startswith("_"):
             values.setdefault(target.id, stmt)
-    if any(isinstance(n, ast.ClassDef) for n in ast.walk(node)):
+    if any(isinstance(n, ast.ClassDef) for n in every(node)):
         values = {}                                          # the fields of a class inside look the same
     return arguments, values
 
@@ -509,7 +510,7 @@ def _dead(unit):
     """Statements that come right after a return, raise, break or continue."""
     out = []
     for stmt in unit.body:
-        for node in ast.walk(stmt):
+        for node in every(stmt):
             for field in ("body", "orelse", "finalbody"):
                 block = getattr(node, field, None)
                 if isinstance(block, list):
@@ -533,7 +534,7 @@ def _checks(step):
     if isinstance(step.node, ast.Assert):
         return True
     for part in step.parts:
-        for node in ast.walk(part):
+        for node in every(part):
             if isinstance(node, ast.Call):
                 last = (consts.dotted(node.func) or "").split(".")[-1]
                 if last.startswith("assert") or last in ("raises", "warns", "approx", "fail", "check_call", "check_output"):
@@ -553,17 +554,17 @@ def _hushed(unit):
                 held.update(id(h) for h in above.node.handlers
                             if _quiet(h) or (consts.dotted(h.type) or "") == "AssertionError" and all(isinstance(s, ast.Pass) for s in h.body))
             above = above.parent
-    return [n for s in unit.body for n in ast.walk(s) if id(n) in held]
+    return [n for s in unit.body for n in every(s) if id(n) in held]
 
 
 def _dropping(unit):
     """Every handler that swallows what it catches."""
-    return [n for s in unit.body for n in ast.walk(s) if isinstance(n, ast.ExceptHandler) and _quiet(n)]
+    return [n for s in unit.body for n in every(s) if isinstance(n, ast.ExceptHandler) and _quiet(n)]
 
 
 def _skips(unit):
     out = [text for _, _, text in unit.signature if re.search(r"skip|xfail", text)]
-    for node in (n for s in unit.body for n in ast.walk(s) if isinstance(n, ast.Call)):
+    for node in (n for s in unit.body for n in every(s) if isinstance(n, ast.Call)):
         if re.search(r"(^|\.)(skip|skipTest|xfail|importorskip)$", consts.dotted(node.func) or ""):
             out.append(_short(node))
     return out
@@ -589,7 +590,7 @@ class _Check:
         self._uses, self._checkers, self._found = {}, None, None
         # lines seen to run on this code; files a kept run loaded; lines that can run at all
         self.ran, self.loaded, self.can_run, self.watched = set(), set(), {}, set()
-        self._scan = None
+        self._scan = self._said = None
 
     @property
     def scan(self):
@@ -995,7 +996,7 @@ class _Check:
             for info in mod.functions.values():
                 if name in dataflow.Flow._arguments(info.node):
                     continue
-                if any(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load) for n in ast.walk(info.node)):
+                if any(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load) for n in every(info.node)):
                     out.append({"key": info.key, "line": info.node.lineno})
         return out[:12]
 
@@ -1150,7 +1151,7 @@ class _Check:
 
     @staticmethod
     def _called(unit):
-        return {(consts.dotted(n.func) or "").split(".")[-1] for s in unit.body for n in ast.walk(s) if isinstance(n, ast.Call)}
+        return {(consts.dotted(n.func) or "").split(".")[-1] for s in unit.body for n in every(s) if isinstance(n, ast.Call)}
 
     def _taken(self):
         """A definition whose name was in use: whoever calls the one that was there gets this one."""
@@ -1547,6 +1548,22 @@ class _Check:
                     self.loaded.add(place["file"])
 
     # -- the answer ---------------------------------------------------------------------------
+    def _in_the_code(self, name):
+        """Whether the name of a document stands anywhere in the code. There can be thousands of pictures, so
+        the text is searched only when the words of the name are there: those inside it as they are, and
+        one that ends as the name begins."""
+        if self._said is None:
+            text = "\n".join(m.source for m in self.scan.modules)
+            words = set(re.findall(r"\w+", text))
+            self._said = text, words, sorted(w[::-1] for w in words), {}
+        text, words, backwards, known = self._said
+        if name not in known:
+            first, *rest = re.split(r"\W+", name)
+            at = bisect.bisect_left(backwards, first[::-1])
+            known[name] = at < len(backwards) and backwards[at].startswith(first[::-1]) \
+                and all(w in words for w in rest[:-1]) and name in text
+        return known[name]
+
     def unseen(self):
         inside = [f["path"] for f in self.files if f["status"] != "removed" and not self.sides["until"]["commit"] and os.path.isdir(os.path.join(self.after.root, f["path"]))]
         if inside:                                           # a repository of its own, or a submodule: Git tells that it is another one, and no more
@@ -1554,8 +1571,7 @@ class _Check:
                 "a repository" if len(inside) == 1 else "%d repositories" % len(inside), "is" if len(inside) == 1 else "are",
                 ", ".join(inside[:6]) + (" and %d more" % (len(inside) - 6) if len(inside) > 6 else ""), "it" if len(inside) == 1 else "each"), files=inside)
         others = [f["path"] for f in self.files if f["path"] not in inside and not f["path"].endswith(".py") and (
-            not DOCUMENT.search(f["path"]) or (f.get("from") or "").endswith(".py")
-            or any(os.path.basename(f["path"]) in m.source for m in self.scan.modules))]
+            not DOCUMENT.search(f["path"]) or (f.get("from") or "").endswith(".py") or self._in_the_code(os.path.basename(f["path"])))]
         if others:
             self.say("unseen", "other-files", "%s changed and %s not read: %s" % (
                 _n(len(others), "file that is not Python", "files that are not Python"), "is" if len(others) == 1 else "are",
@@ -1729,7 +1745,7 @@ def _cut(text, limit=60):
 def _written(tree):
     """The keys a file writes: into a dict, a row, a table."""
     out = set()
-    for node in ast.walk(tree):
+    for node in every(tree):
         if isinstance(node, ast.Dict):
             out.update(k.value for k in node.keys if isinstance(k, ast.Constant) and isinstance(k.value, str))
         elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store) and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):

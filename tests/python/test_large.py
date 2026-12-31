@@ -6,6 +6,7 @@ import os
 import random
 import tracemalloc
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -147,6 +148,22 @@ class Once(ChangeCase):
             with open(os.path.join(REPO, "python", "flowreview", name), encoding="utf-8") as f:
                 tree = ast.parse(f.read())
             self.assertEqual([id(n) for n in every(tree)], [id(n) for n in ast.walk(tree) if not isinstance(n, ast.expr_context)])
+
+
+    def test_a_document_that_the_code_names(self):
+        self.write({"app/notes.py": "A = 'plan.md'\nB = 'old report 2.md'\nC = 'x/myfigure-1.png'\nD = '.gitkeep'\n"})
+        source = "".join(Path(self.path(n)).read_text(encoding="utf-8") + "\n" for n in ("app/notes.py", "app/main.py", "app/stats.py", "tests/test_stats.py"))
+        check = changecheck._Check(self.root, "HEAD", None, None)
+        for name in ("plan.md", "lan.md", "plan.mdx", "report 2.md", "old report 2.md", "old report 3.md", "figure-1.png", "figure-2.png", "igure-1.pn", ".gitkeep", ".gitignore", "", "a.csv", "plan"):
+            self.assertEqual(check._in_the_code(name), name in source, name)
+
+    def test_a_document_changes_the_verdict_only_where_the_code_names_it(self):
+        self.append("app/main.py", "NOTES = 'plan.md'\n")
+        self.commit("notes")
+        self.write({"other.md": "x\n"})
+        self.assertEqual(self.check()["verdict"], "holds")
+        self.write({"plan.md": "x\n"})
+        self.assertEqual([f["files"] for f in self.check()["findings"] if f["kind"] == "other-files"], [["plan.md"]])
 
 
 class Reach(ProjectCase):

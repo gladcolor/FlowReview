@@ -20,7 +20,7 @@ import sys
 from collections import Counter
 
 from . import consts, dataflow
-from .project import BUILTIN_NAMES, ImportBinding, Resolution, STDLIB, UNKNOWN, import_bindings
+from .project import BUILTIN_NAMES, ImportBinding, Resolution, STDLIB, UNKNOWN, every, import_bindings
 
 MODULE_NAMES = frozenset({
     "__file__", "__name__", "__doc__", "__package__", "__spec__", "__loader__", "__path__",
@@ -111,7 +111,7 @@ def taken(body, lines=()):
         if count[name] == len(at) \
                 and all((consts.dotted(d.func if isinstance(d, ast.Call) else d) or "?") in SAME_SIGNATURE for f in found for d in f.decorator_list) \
                 and not any("noqa" in lines[f.lineno - 1] for f in found[1:] if f.lineno <= len(lines)) \
-                and not any(isinstance(n, ast.Name) and n.id == name for part in between for n in ast.walk(part)):
+                and not any(isinstance(n, ast.Name) and n.id == name for part in between for n in every(part)):
             out[name] = found
     return out
 
@@ -151,8 +151,8 @@ class _Module:
             if not all(isinstance(f, _FUNCTIONS) for f in found):
                 continue
             between = body[body.index(found[0]) + 1:body.index(found[-1])]
-            if all(self._elsewhere(call.func) and not any(isinstance(n, ast.Name) and self._own(n.id) for a in call.args + call.keywords for n in ast.walk(a))
-                   for stmt in between for part in _now(stmt) for call in ast.walk(part) if isinstance(call, ast.Call)) \
+            if all(self._elsewhere(call.func) and not any(isinstance(n, ast.Name) and self._own(n.id) for a in call.args + call.keywords for n in every(a))
+                   for stmt in between for part in _now(stmt) for call in every(part) if isinstance(call, ast.Call)) \
                     and not any(not self._elsewhere(d) for stmt in between if isinstance(stmt, _FUNCTIONS + (ast.ClassDef,)) for d in stmt.decorator_list):
                 out.add(name)
         return out
@@ -170,7 +170,7 @@ class _Module:
         module a name."""
         if isinstance(node, ast.Name):
             return node.id in self.imports
-        return any(isinstance(n, ast.Attribute) and n.attr == "modules" for n in ast.walk(node))
+        return any(isinstance(n, ast.Attribute) and n.attr == "modules" for n in every(node))
 
 
 def _stored(mod):
@@ -392,7 +392,7 @@ def _annotations(mod):
     for node in mod.nodes:
         for note in (getattr(node, "annotation", None), getattr(node, "returns", None)):
             if isinstance(note, ast.AST):
-                out.update(id(n) for n in ast.walk(note))
+                out.update(id(n) for n in every(note))
     return out
 
 
@@ -418,7 +418,7 @@ def _guarded(mod, names=("NameError",)):
         elif waits(node):                       # `pytest.raises(TypeError, lambda: f(1, 2))`
             inside = node.args[1:]
         for part in inside:
-            out.update(id(n) for n in ast.walk(part))
+            out.update(id(n) for n in every(part))
     return out
 
 
@@ -429,10 +429,10 @@ def _typing_only(mod):
     for node in mod.nodes:
         if not isinstance(node, ast.If):
             continue
-        if any((consts.dotted(x) or "").split(".")[-1] in names for x in ast.walk(node.test)):
+        if any((consts.dotted(x) or "").split(".")[-1] in names for x in every(node.test)):
             negated = isinstance(node.test, ast.UnaryOp) and isinstance(node.test.op, ast.Not)
             for stmt in node.orelse if negated else node.body:
-                out.update(id(n) for n in ast.walk(stmt))
+                out.update(id(n) for n in every(stmt))
     return out
 
 
@@ -445,7 +445,7 @@ class _Walk:
         self.guarded = _guarded(mod, ("ImportError", "ModuleNotFoundError"))
         # A conditional import may depend on the platform or an optional package.
         self.guarded.update(id(n) for branch in mod.nodes if isinstance(branch, ast.If)
-                            for n in ast.walk(branch) if isinstance(n, (ast.Import, ast.ImportFrom)))
+                            for n in every(branch) if isinstance(n, (ast.Import, ast.ImportFrom)))
         self.notes = _annotations(mod) | _typing_only(mod)
         self.caught_calls = _guarded(mod, ("TypeError",))
         self.caught_attrs = _guarded(mod, ("AttributeError",))
@@ -467,7 +467,7 @@ class _Walk:
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             local = dict(local)
             for gen in node.generators:
-                local.update((n.id, UNKNOWN) for n in ast.walk(gen.target) if isinstance(n, ast.Name))
+                local.update((n.id, UNKNOWN) for n in every(gen.target) if isinstance(n, ast.Name))
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             if id(node) not in self.guarded:
                 self.imported(node)
@@ -702,7 +702,7 @@ class _Walk:
         if self.p.module(cls.module).count.get(cls.name, 0) > 1:
             return None, False
         if "__init__" in cls.methods:
-            inits = [s for s in ast.walk(node) if isinstance(s, _FUNCTIONS) and s.name == "__init__"]
+            inits = [s for s in every(node) if isinstance(s, _FUNCTIONS) and s.name == "__init__"]
             return (cls.methods["__init__"], True) if len(inits) == 1 else (None, False)
         for base in cls.bases:
             if base == "object":

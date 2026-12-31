@@ -660,3 +660,10 @@ One more small thing in the spirit of the rest: `tools/run_tests.py` said PASS w
 **A mistake of mine in carrying it out**: the commit (`0a6e2ef`) took a stray file with it, `grep.exe.stackdump`, addresses in memory and names of system libraries. It was left by a crash of `grep`, and the crash had been my search for private names, whose silence
 I had told the owner was "clean". The search was made again in another way, over the last five commits, with a line in it that must be found: nothing private. The file was taken out in a commit of its own.
 
+**Then one more way the trial could go**: the project held against its last commit, with all that the owner's assistants have not committed (677 changed parts, 9,600 files). It took 53 seconds. Two places had most of it.
+The name of every document that is not Python was searched in the text of each of 650 files; now it is searched only where the words of the name are found at all (`_in_the_code`). And what a function gives back was worked out anew each time it was asked.
+It takes 31 seconds now. That is still long, but it is a rare question, and the status bar says that it is going on.
+
+That the answers are the same: the 301 commits once more, letter for letter; and the new search against the plain one for 2,500 names. The page of that result (3.7 MB, 7,000 elements) is drawn in a quarter of a second, with the three true errors on top. Two tests more: Python 992, JS 271, acceptance 38 of 38, real VS Code 47 of 47.
+
+**What the owner decided** (2026-12-31, asked with two questions): "提交、推送并更新 (Recommended)"; and whether they had tried the page: "还没试".

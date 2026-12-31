@@ -25,6 +25,7 @@ import re
 from . import consts
 from . import steps as code
 from .analyzer import MUTATORS, _Usage, _walk_local
+from .project import every
 
 UNSET = "unset"
 MOST = 1500                                    # steps of one function that are followed
@@ -48,7 +49,7 @@ def _join(*states):
 
 
 def _names(node):
-    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+    return {n.id for n in every(node) if isinstance(n, ast.Name)}
 
 
 class Flow:
@@ -61,6 +62,7 @@ class Flow:
         self.uses, self.sets, self.changes = {}, {}, {}
         self.at = {id(s.node): i for i, s in enumerate(self.steps)}
         self.ends = False                      # the end can be reached without a return
+        self._yields = {}
         self._places = None
         self.whole = len(self.steps) <= MOST and unit.kind in ("function", "module")
         if not self.whole:
@@ -69,7 +71,7 @@ class Flow:
         self.inputs = self._arguments(unit.node) if unit.kind == "function" else []
         self.locals = self._own(body) - set(self.inputs)
         self.loose = self._loose(body)
-        for node in ast.walk(unit.node) if unit.kind == "function" else (n for s in body for n in ast.walk(s)):
+        for node in every(unit.node) if unit.kind == "function" else (n for s in body for n in every(s)):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _ANYTHING:
                 self.loose |= self.locals | set(self.inputs)
         # The drawing joins whole steps. Some claims need finer ordering, or information about an alias, an
@@ -99,7 +101,7 @@ class Flow:
             if isinstance(node, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in node.targets):
                 if isinstance(node.value, (ast.Tuple, ast.List)):
                     self.skip.add("parts")                  # which of them goes where is not followed
-                if any(isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.ctx, ast.Store) for t in node.targets for n in ast.walk(t)):
+                if any(isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.ctx, ast.Store) for t in node.targets for n in every(t)):
                     self._unsure("set", "read")
             if isinstance(node, ast.IfExp) and isinstance(node.test, ast.Constant):
                 self.skip.add("parts")
@@ -161,7 +163,7 @@ class Flow:
                 out.add(node.rest)
         for node in _walk_local(body):         # the variable of a comprehension is the comprehension's own
             if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-                inner = {n.id for g in node.generators for n in ast.walk(g.target) if isinstance(n, ast.Name)}
+                inner = {n.id for g in node.generators for n in every(g.target) if isinstance(n, ast.Name)}
                 given |= {n for n in inner if n in out and not self._set_outside_comprehension(body, n)}
         if self.unit.kind == "module":
             mod = self.unit.mod
@@ -178,7 +180,7 @@ class Flow:
             if isinstance(node, _SCOPES):
                 continue
             if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-                stack.extend(n for n in ast.walk(node) if isinstance(n, ast.NamedExpr))
+                stack.extend(n for n in every(node) if isinstance(n, ast.NamedExpr))
                 continue
             stack.extend(ast.iter_child_nodes(node))
         return False
@@ -187,7 +189,7 @@ class Flow:
         """Names another scope reads or sets: when it does cannot be told by order."""
         out = set()
         for stmt in body:
-            for node in ast.walk(stmt):
+            for node in every(stmt):
                 if isinstance(node, (ast.Global, ast.Nonlocal)):
                     out.update(node.names)
                 elif isinstance(node, _SCOPES):
@@ -480,9 +482,9 @@ class Flow:
         out = []
         if not self.whole or self.unit.kind != "function":
             return out
-        caught = {id(n) for node in ast.walk(self.unit.node) if isinstance(node, ast.Try) and any(
+        caught = {id(n) for node in every(self.unit.node) if isinstance(node, ast.Try) and any(
             h.type is None or _names(h.type) & {"NameError", "UnboundLocalError", "Exception", "BaseException"} for h in node.handlers)
-            for s in node.body for n in ast.walk(s)}
+            for s in node.body for n in every(s)}
         for i, uses in sorted(self.uses.items()):
             step = self.steps[i]
             if self._in_a_def(step) or not all_of_them and id(step.node) in caught:
@@ -545,7 +547,12 @@ class Flow:
         """The steps that give something back."""
         return [i for i, s in enumerate(self.steps) if self.whole and i in self.uses and not self._in_a_def(s) and (
             isinstance(s.node, ast.Return) and s.node.value is not None
-            or s.tag == "step" and any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(s.node)))]
+            or s.tag == "step" and self._gives_on(i))]
+
+    def _gives_on(self, i):
+        if i not in self._yields:
+            self._yields[i] = any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in every(self.steps[i].node))
+        return self._yields[i]
 
     def reach(self, ends):
         """The arguments and values of the module that have a part in these steps: through what they
@@ -611,13 +618,13 @@ def _runs_once(node, shadow):
 def grown(node):
     """The names of a function that an `x += …` stands for and that may be somebody else's object: a list
     grows in place, and whoever else holds it sees that. A counter that starts at 0 is nobody's."""
-    targets = [n.target for n in ast.walk(node) if isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name)]
+    targets = [n.target for n in every(node) if isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name)]
     own = {id(t) for t in targets}
-    own.update(id(s.targets[0]) for s in ast.walk(node) if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.value, (
+    own.update(id(s.targets[0]) for s in every(node) if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.value, (
         ast.Constant, ast.UnaryOp, ast.BinOp, ast.Compare, ast.JoinedStr, ast.List, ast.Dict, ast.Set, ast.Tuple,
         ast.ListComp, ast.DictComp, ast.SetComp)))
-    others = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and id(n) not in own}
-    others.update(a.arg for a in ast.walk(node) if isinstance(a, ast.arg))
+    others = {n.id for n in every(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and id(n) not in own}
+    others.update(a.arg for a in every(node) if isinstance(a, ast.arg))
     return {t.id for t in targets if t.id in others}
 
 
@@ -713,7 +720,7 @@ class _Places:
         """The constant a statement gives to a name, if that is all it does to it."""
         if isinstance(s, ast.AnnAssign) and s.value is not None and isinstance(s.target, ast.Name):
             return _constant(s.value)
-        if not isinstance(s, ast.Assign) or sum(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Store) for n in ast.walk(s)) != 1:
+        if not isinstance(s, ast.Assign) or sum(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Store) for n in every(s)) != 1:
             return _NOTHING
         for target in s.targets:
             if isinstance(target, ast.Name) and target.id == name:
@@ -753,13 +760,13 @@ class _Places:
 
 
 def _stored(target):
-    return {n.id for n in ast.walk(target) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    return {n.id for n in every(target) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
 
 
 def _asked_first(step, name):
     """The name is only read when something else in the same step says so."""
     for part in step.parts:
-        for node in ast.walk(part):
+        for node in every(part):
             if isinstance(node, (ast.IfExp, ast.BoolOp)) and name in _names(node):
                 return True
     return False

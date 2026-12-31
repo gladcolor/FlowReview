@@ -41,7 +41,7 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 990 tests (2 skipped), JS 271, acceptance 38 of 38, the package built and its content checked,
+**Verified on 2026-12-31**, on the code as it is: Python 992 tests (2 skipped), JS 271, acceptance 38 of 38, the package built and its content checked,
 real VS Code 1.151.1 47 of 47 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
@@ -83,6 +83,8 @@ After that (night of 2026-12-31): the speed on a large project, files that are o
   **Files only in the cloud** (`project.in_the_cloud`): 453 Python files of that project were; a check, the overview and the note of the files would each have fetched them one by one. They are left there and
   said to be unread (`away`). To try it on a real project without risk, `open` was replaced by one that refuses such files: nothing asked for one.
   On that project itself, in OneDrive's folder and with the change made in memory only, a check takes about 5 s with nothing changed and 10 s with the change.
+  Held against its last commit (*Compare with…*: 677 changed parts, 9,600 files) it took 53 s, now 31: the name of each of some 5,000 documents was searched in each of 650 files (`_in_the_code`), and what a
+  function gives back was worked out anew each time it was asked (`Flow._gives_on`). The page of it (3.7 MB, 7,000 elements) is drawn in 0.25 s, with the three true errors on top.
 - **Three levels; two decide.** `wrong` makes the verdict "does not hold",
   `unseen` makes it "cannot tell", `look` decides nothing (but `import-gone` rules out "holds"). An intended change
   of a value is not a defect.
