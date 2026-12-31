@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 from .model import FlowReviewError
@@ -47,10 +48,14 @@ def _filters_off(ask):
     return out
 
 
-def git(root, *args, feed=None, timeout=60):
+PAUSE = 0.5                                    # seconds before Git is asked once more
+
+
+def git(root, *args, feed=None, timeout=60, why=None):
     """The bytes a Git command prints, or None when it fails. No program that a configuration
     names is started and nothing is fetched. The person's own settings stay: without them files
-    with other line ends count as changed, and a folder Git was told to trust is refused."""
+    with other line ends count as changed, and a folder Git was told to trust is refused.
+    ``why``: a list that takes what Git says when it fails."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_") or k == "GIT_CEILING_DIRECTORIES"}
     env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
     program = _program()
@@ -62,8 +67,12 @@ def git(root, *args, feed=None, timeout=60):
         try:
             done = subprocess.run([program] + QUIET + ["-C", root] + list(args), input=feed or b"",
                                   capture_output=True, timeout=timeout, env=env, **kwargs)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError) as error:
+            if why is not None:
+                why.append(type(error).__name__)
             return None
+        if done.returncode and why is not None:
+            why.extend(done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:])
         return done.stdout if done.returncode == 0 else None
 
     if args[0] in ("diff", "archive"):
@@ -71,10 +80,16 @@ def git(root, *args, feed=None, timeout=60):
     return ask(*args)
 
 
-def _required(root, *args):
-    data = git(root, *args)
+def _required(root, *args, said=None, **kwargs):
+    """What Git must be able to read. A read can fail for a moment (a file that is being synchronised, a busy
+    machine): it changes nothing, so it is made once more before anything is said."""
+    why = []
+    data = git(root, *args, why=why, **kwargs)
+    if data is None and why[-1:] != ["TimeoutExpired"]:
+        time.sleep(PAUSE)
+        data = git(root, *args, why=why, **kwargs)
     if data is None:
-        raise FlowReviewError("git-failed", "Git could not read the repository (%s)" % args[0])
+        raise FlowReviewError("git-failed", (said or "Git could not read the repository (%s)" % args[0]) + (": " + why[-1] if why else ""))
     return data
 
 
@@ -100,9 +115,7 @@ def changed_files(root, since, until=None):
     """What differs below ``root``: dicts with path, status (added, removed, changed, renamed)
     and, for a renamed file, the path it had."""
     args = ["diff", "--name-status", "-z", "-M", "--ignore-submodules=dirty", "--no-ext-diff", "--no-textconv", "--relative", since]
-    data = git(root, *(args + ([until] if until else []) + ["--", "."]))
-    if data is None:
-        raise FlowReviewError("git-failed", "Git could not compare the two versions")
+    data = _required(root, *(args + ([until] if until else []) + ["--", "."]), said="Git could not compare the two versions")
     words, out, i = _words(data), [], 0
     while i < len(words):
         code = words[i][:1]
@@ -148,9 +161,7 @@ def blobs(root, commit, paths):
         return {}
     # Batch object IDs, never newline-delimited filenames. A link's blob is its
     # destination, not the Python source at that path.
-    tree = git(root, "ls-tree", "-r", "-l", "-z", commit, "--", ".")
-    if tree is None:
-        raise FlowReviewError("git-failed", "Git could not list the files of %s" % commit[:12])
+    tree = _required(root, "ls-tree", "-r", "-l", "-z", commit, "--", ".", said="Git could not list the files of %s" % commit[:12])
     ids = {}
     wanted = set(paths)
     for line in _words(tree):
@@ -163,9 +174,7 @@ def blobs(root, commit, paths):
         return {}
     paths = list(ids)
     feed = "".join(ids[p] + "\n" for p in paths).encode("ascii")
-    data = git(root, "cat-file", "--batch", feed=feed, timeout=180)
-    if data is None:
-        raise FlowReviewError("git-failed", "Git could not read the files of %s" % commit[:12])
+    data = _required(root, "cat-file", "--batch", feed=feed, timeout=180, said="Git could not read the files of %s" % commit[:12])
     out, at = {}, 0
     for path in paths:
         end = data.index(b"\n", at)

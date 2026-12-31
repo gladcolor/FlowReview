@@ -1,6 +1,6 @@
 # Handoff — live status
 
-_Last updated: 2026-12-30 (session 2). Everything above "Where things stood
+_Last updated: 2026-12-31 (session 2). Everything above "Where things stood
 on 2026-12-12" is the state now; what follows it is older, kept because it explains why
 things are as they are, and dated where it matters._
 
@@ -41,8 +41,10 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-30**, with everything below in: Python 952 tests (2 skipped), JS 260,
-acceptance 38 of 38, real VS Code 1.151.1 46 of 46 checks, the package built and its content checked. `test_beside.py` (22) also passed under
+**Verified on 2026-12-31**, on the code as it is: Python 959 tests (2 skipped), JS 260, acceptance 38 of 38, the package built and its content checked,
+real VS Code 1.151.1 46 of 46 checks, three times (twice from this folder, once from a copy on another disk). **One run before those, the first, had 27 of 46**: the canvas did not
+follow a file that was written a few seconds after the window opened, and nearly all the rest hangs on that step. The next runs passed on the same code. A likely reason is that
+VS Code was not watching the folder yet; it is not shown, and a change made in the first seconds of a window can be missed by the canvas if so. `test_beside.py` (22) also passed under
 Python 3.10 without pytest and 3.12 with it, where a real tensor of torch was tried too. The run with a real assistant (`--live`, 3 of 3) is from
 earlier that day, before `--beside`. The first use was rehearsed on the code as it is now (`--live … --first refactor|feature`, "The first use, with a real assistant" below): 3 of 3 each. `test_beside.py` also passed again under
 3.10 and 3.12. On 2026-12-29 `test_tested.py` also
@@ -56,7 +58,8 @@ running by itself, pressed by a person: the run in VS Code sets it. `--beside` o
 refused, `foreign`; no test makes that case). Two folders in one real window (only on the stand-in of the editor), and a
 rebase between two changes (an amended commit and a switch of the branch were tried). Nobody has used any of this with a
 mouse. The owner had this build installed on 2026-12-30 (22:16), and has not said anything about using it yet: **what they find comes before any new feature**.
-On the same evening they said yes to committing and pushing all of this. Every later commit is theirs to ask for again.
+On the same evening they said yes to committing and pushing all of this. Every later commit is theirs to ask for again. What was
+repaired in the night to 2026-12-31 (false notices, the endless search for a name, Git asked twice) they had committed, pushed and installed the next morning.
 
 ### The quick check: what holds it together
 
@@ -70,6 +73,11 @@ On the same evening they said yes to committing and pushing all of this. Every l
   word. I did it to `changecheck._alike` myself; reading said nothing, only the whole test suite did. Tried on 26,863 files of installed
   packages: 11 found, every one a real double, most of them tests that never run. The same trial showed a false "wrong" that had been there for long: a call that
   is meant to be refused, inside `pytest.raises(TypeError)` (`_guarded`). Over google/genai, numba, pandas and scikit-learn (3,097 files) `call` says nothing now.
+- **A function can be found by a name that is made up while the program runs** (`changecheck.looked_up`, `_looks_up`). In the history of a real
+  project 8 of 10 functions called unused were reached by `globals()["prefix_" + kind]`. Where a part of the name is written down it is a pattern;
+  where not, every function of the file (or every method) is left alone. `getattr(x, name)` counts for the methods of others only where the result is called.
+- **Files that import everything from each other** made the search for a name try every way through them, which are millions (`Project.resolve_in_module`,
+  `Problems.defines`). One file of an installed library kept the check busy for minutes. Each file is asked once per name now, and the answer is kept.
 - **Only what is new.** `_as_before` drops what was so in the old version.
 - **A step is compared by its code**, not its text: layout, comments, type
   notes and docstrings do not count. A caller that only follows a rename is
@@ -147,6 +155,11 @@ On the same evening they said yes to committing and pushing all of this. Every l
   `--changed` find them now, also in a folder of a larger repository, and leave an installed project alone.
 - **A page outside the window's folders** looks at the runs of its store by itself: the editor's watcher does not see them.
 - **A loop is counted by its rounds**, by the first step inside it: its own line runs once more.
+- **A question about one name can answer for another** (`dataflow.Flow._came`, `_Places`): `best = None`, a loop that sets `best` and `n`, `if best is None: return`,
+  and `n` is set. Every statement that can have given `best` a value that passes the question has to be one with which `n` is set; anything else (a `del`, an `except … as`, an
+  error that may be caught in between, a list that is filled instead of set) and it is told as before. It takes away a notice and gives a tick, so it was held against
+  execution: 130,000 random small functions, in 4,432 of them it spoke, 532,000 runs, never wrong; made worse on purpose in two ways, the trial noticed both.
+  `if log: seen = []` with `if log: seen.append(v)` in a loop is silent too: the `append` had been taken for the place that makes the list.
 - **A corpus holds the rules to the truth** (`test_review14.py`): 138 small functions are executed, and every tick and finding has to
   agree with what they did. It also asks for at least 290 ticks, because saying nothing would pass the rest.
 - **Secrets**: `veil.py` takes the value out and leaves the line. It goes by names and by the look of a key, so it is no
@@ -270,6 +283,17 @@ hold", 147 "cannot tell", 4 "holds"; of the data flow 3 `wrong`, all copies of o
 set it was commented out), and 7 to look at. The findings on the 145 commits that the engine from before the review had
 answered are the same. 0.8 s in the middle, 19 s at the slow end. On the 138 small functions that are executed: no false finding and no false tick
 (before the review 17 and 18 on 126 of them).
+
+**Real histories again, for false notices** (night to 2026-12-31): every commit of three private repositories as a change, 301 commits, read from Git alone. 4 commits
+"does not hold", all four true: a test that uses a module which that commit does not have, one that uses a function it does not have, a call with an argument the function
+did not take until hours later, and a name that nothing defines. The last one is still in the code today and stops its script. Two of the four are the same mistake: the
+test was committed and the code it tests was not. On the 229 commits that the version before had answered too, the 12 false notices that were found are gone and the other
+1,219 findings are the same. One known false notice is left: `if exc is None: try: r = … except: exc = e`,
+then `if exc is not None: r = …` (both ways set `r`; the rule does not follow two questions about one name). Over 30,129 functions of installed libraries
+`flow-unset` speaks 240 times instead of 329; a sample of 12 of these cannot be settled by reading (mostly `if`/`elif` without `else`). 4.9 s for a commit in the middle (three
+projects at once on this machine), 23 s at the slow end.
+One read of Git out of some ten thousand failed for no reason that could be found (8,665 more, twelve at a time, went through). What must be readable is asked for once more
+now, and the error has Git's own words in it (`versions._required`).
 
 ### Next, in order
 

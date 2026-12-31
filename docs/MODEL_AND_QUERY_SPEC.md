@@ -1272,7 +1272,9 @@ Where reading cannot settle something (a name bound twice, a decorator that
 may change a signature, a star import, a module with `__getattr__`) the check
 is silent about it. Of a function defined twice with nothing in between that could have called
 it, a caller gets the last. An error that is caught, or that a test waits for
-(`pytest.raises`, `assertRaises`, `suppress`), is not a finding.
+(`pytest.raises`, `assertRaises`, `suppress`), is not a finding. A function that may be found by a name put together while the
+program runs (`globals()["read_" + kind]`, `getattr(self, kind)()`) is not called unused: where part of the name is written down, the
+functions that fit it are left out, and where none is, all functions of that file or all methods.
 
 **The data flow** (`dataflow.py`). Each changed function is followed value by value, over
 branches, loops, `try` and `with`, in both versions, and the two are laid over each other.
@@ -1280,7 +1282,8 @@ What is told as a finding is new with the change: `flow-unset` (`wrong` when no 
 `look` when only some do), `flow-unread` (a value is set and nothing reads it), `flow-input`
 (an argument had a part in what is given back and has none now), `flow-gap` (a way through gives
 nothing back and there was none such before), `flow-back` (a function gives nothing back any more and its result
-is used), `flow-key` (a key is read and nothing writes it any more). A function too long to be followed has `whole: false` and no checks.
+is used), `flow-key` (a key is read and nothing writes it any more). A name is also set where a question about another one says so:
+after `best = None; for n, s in x: …; if best is None: return`, whatever gave `best` its value has set `n` as well. A function too long to be followed has `whole: false` and no checks.
 
 `checks` says what was verified of a function as it is now, and of how much (`count`): `set` (names that are read
 are set before), `read` (what a step sets is read by a later one), `parts` (arguments have a part in what is given back),

@@ -413,6 +413,98 @@ def _idle(unit):
     return arguments, values
 
 
+_LOOKS_UP = re.compile(r"\b(?:globals|vars|getattr|getmembers|eval|exec|__dict__|methodcaller)\b")
+_BLANK = r"\w*"
+
+
+def _put_together(node):
+    """The names a text can come to that is put together here, as a pattern; None when too little of it is written down."""
+    def parts(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return [node.value]
+        if isinstance(node, ast.JoinedStr):
+            return [v.value if isinstance(v, ast.Constant) else None for v in node.values]
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            return parts(node.left) + parts(node.right)
+        cut = None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+            node, cut = node.left, r"%(?:\(\w*\))?[-+ #0-9.]*[a-zA-Z]"
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+            node, cut = node.func.value, r"\{[^{}]*\}"
+        if cut and isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return [p for text in re.split(cut, node.value) for p in (text, None)][:-1]
+        return [None]
+    found = parts(node)
+    return "".join(_BLANK if p is None else re.escape(p) for p in found) if len("".join(p or "" for p in found)) > 2 else None
+
+
+def _looks_up(mod, project, names, places):
+    """Adds to ``names`` the patterns of the names one file looks things up by, and to ``places`` where that
+    can be anything: ``(file or None for all, "functions" or "methods")``."""
+    given, called, seen = {}, set(), set()
+    for node in ast.walk(mod.tree):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            given.setdefault(node.targets[0].id, []).append(node.value)
+        elif isinstance(node, ast.Call):
+            called.add(node.func.id if isinstance(node.func, ast.Name) else id(node.func))
+    called.update(id(v) for name, values in given.items() if name in called for v in values)
+
+    def by(key, place):
+        for value in given.get(key.id, [key]) if isinstance(key, ast.Name) else [key]:
+            name = _put_together(value)
+            if name is not None:
+                names.add(name)
+            elif place and not isinstance(value, ast.Constant):
+                places.add(place)
+
+    def inside(node, deep=0):
+        """Which functions belong to what stands here."""
+        name = consts.dotted(node.func if isinstance(node, ast.Call) else node.value if isinstance(node, ast.Subscript) else node) or ""
+        if isinstance(node, ast.Subscript):
+            own = isinstance(node.slice, ast.Name) and node.slice.id == "__name__"
+            return (mod.relpath if own else None, "functions") if name == "sys.modules" else None
+        if isinstance(node, ast.Call):
+            return (None, "functions") if name.rpartition(".")[2] in ("import_module", "__import__") else None
+        if not isinstance(node, (ast.Name, ast.Attribute)):
+            return None
+        if name in ("self", "cls"):
+            return mod.relpath, "methods"
+        if isinstance(node, ast.Name) and node.id in given and deep < 3:
+            return next(filter(None, (inside(v, deep + 1) for v in given[node.id])), None)
+        found = project.resolve_dotted(mod, name) if name else None
+        return (found.module.relpath, "functions") if found is not None and found.kind == "module" else None
+
+    def held(node):
+        """What ``globals()``, ``vars(x)`` or ``x.__dict__`` holds; None when this is none of them."""
+        if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+            return inside(node.value) or ()
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("globals", "vars"):
+            return inside(node.args[0]) or () if node.args else (mod.relpath, "functions")
+        return None
+    for node in ast.walk(mod.tree):                              # what is around something comes before it
+        if isinstance(node, ast.Subscript) and held(node.value) is not None:
+            seen.add(id(node.value))
+            if isinstance(node.ctx, ast.Load):
+                by(node.slice, held(node.value))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and held(node.func.value) is not None \
+                and node.func.attr in ("get", "pop", "update", "setdefault"):
+            seen.add(id(node.func.value))
+            if node.func.attr in ("get", "pop") and node.args:
+                by(node.args[0], held(node.func.value))
+        elif id(node) not in seen and held(node):
+            places.add(held(node))
+        elif isinstance(node, ast.Call):
+            what = (consts.dotted(node.func) or "").rpartition(".")[2]
+            if what == "getattr" and len(node.args) > 1:
+                by(node.args[1], inside(node.args[0]) or (id(node) in called and (None, "methods")))
+            elif what == "methodcaller" and node.args:
+                by(node.args[0], (None, "methods"))
+            elif what == "getmembers" and node.args:
+                places.add(inside(node.args[0]) or (None, "methods"))
+            elif isinstance(node.func, ast.Name) and what in ("eval", "exec") and node.args and not isinstance(node.args[0], ast.Constant):
+                places.add((mod.relpath, "functions"))
+
+
 def _dead(unit):
     """Statements that come right after a return, raise, break or continue."""
     out = []
@@ -494,7 +586,7 @@ class _Check:
         self.tested = tested.read(store, self.after) if store is not None and not until else None
         self.renamed = {f["path"]: f["from"] for f in self.files if f["status"] == "renamed"}
         self.findings, self.functions = [], []
-        self._uses, self._checkers = {}, None
+        self._uses, self._checkers, self._found = {}, None, None
         # lines seen to run on this code; files a kept run loaded; lines that can run at all
         self.ran, self.loaded, self.can_run, self.watched = set(), set(), {}, set()
         self.scan = _Scan(self.root, self.after)
@@ -994,7 +1086,7 @@ class _Check:
         old_arguments, old_values = _idle(a) if a else ({}, {})
         plain = all(d.split("(")[0] in BENIGN_DECORATORS for d in (x[2][1:] for x in b.signature if x[0] == "decorator"))
         fresh = [(name, node) for name, node in arguments.items() if name not in old_arguments]
-        if fresh and (b.simple == "__init__" or plain and not b.simple.startswith("__") and not self.uses_of(b.simple)[1]
+        if fresh and (b.simple == "__init__" or plain and not b.simple.startswith("__") and not self.uses_of(b.simple)[1] and not self.looked_up(b)
                       and (b.cls is None or not (b.cls.bases or self.uses_of(b.cls.name)[2]))):
             for name, node in fresh:
                 self.say("look", "unused-argument", "`%s` is accepted and nothing reads it" % name, b.rel, node.lineno, b.key)
@@ -1154,7 +1246,7 @@ class _Check:
             if a is not None or b.kind != "function" or b.is_test or self.scan.aside(b.rel):
                 continue
             name = b.simple
-            if name.startswith("__") or name in ("main", "setup") or b.name in commands or self.uses_of(name)[0]:
+            if name.startswith("__") or name in ("main", "setup") or b.name in commands or self.uses_of(name)[0] or self.looked_up(b):
                 continue
             if b.node.decorator_list and not all((consts.dotted(d) or "") in BENIGN_DECORATORS for d in b.node.decorator_list):
                 continue
@@ -1168,6 +1260,20 @@ class _Check:
         string; whether it hands it on as a value; whether a class is built on it)."""
         found = [self._uses_in(mod) for mod in self.scan.modules if name in mod.source]
         return tuple(any(name in sets[i] for sets in found) for i in range(3))
+
+    def looked_up(self, b):
+        """Whether a function may be found by a name that is only put together when the code runs:
+        ``globals()["read_" + kind](job)``, ``getattr(self, kind)()``. What the name comes to is not known:
+        then every function of that file, or every method, may be meant."""
+        if self._found is None:
+            names, places = set(), set()
+            for mod in self.scan.modules:
+                if mod.tree is not None and _LOOKS_UP.search(mod.source):
+                    _looks_up(mod, self.scan.project, names, places)
+            self._found = re.compile("|".join(sorted(names)) or r"(?!)"), places
+        names, places = self._found
+        kind = "methods" if b.cls is not None else "functions"
+        return bool(names.fullmatch(b.simple)) or (b.rel, kind) in places or (None, kind) in places
 
     def _uses_in(self, mod):
         sets = self._uses.get(mod.relpath)

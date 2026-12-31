@@ -513,3 +513,36 @@ the package built. Nothing is committed or pushed.
 **What the owner decided** (2026-12-30, 22:16, asked with two questions): "提交并推送 (Recommended)" and "帮我安装 (Recommended)". The package was installed into VS Code (every file
 in it compared with the package: the same, but for the note VS Code adds to `package.json`). Before the push all 38 new or changed pictures were looked at, and the text of
 every file searched for paths, addresses, keys and private names. What was said here about the owner's own folders was made neutral.
+
+## 2026-12-30 to 31, late: real histories, for what it says wrongly
+
+No new features until the owner has tried it: that is what I told them. The goal names their own projects as the place to test, so I replayed three of them: every commit as if
+it were a change made just now, read from Git objects only. Nothing in those folders was written or run.
+
+**What it said wrongly, and does not any more:**
+
+| Said | Why it was false | Now |
+|---|---|---|
+| "`…` is new and nothing in the project uses it", 8 of 10 times | The functions are called by a name put together at run time, `globals()["prefix_" + kind]` | Where part of the name is written down it is a pattern; where not, all functions of that file are left alone |
+| "`y` is read here, and on one way to this step nothing has set it", 4 of 4 | `got = None`, a loop that sets `y` and then `got`, `if not got: return`. After that `y` is set for sure | A question about one name can answer for another. Held against execution of random functions before it stayed |
+| The same, for `if log: seen = []` and `if log: seen.append(v)` in a loop | The `append` was taken for the place that makes the list. Found when I counted the rule over installed libraries | Something that needs the name itself does not say where it was made |
+
+**What came out of the counting itself.** My counting script did not end. I took it for slow and nearly gave it more time; the stack showed the search for a name going round in packages that
+import everything from each other: every way through them was tried, up to twelve steps deep. That was in the product, not in my script. One file of an installed library kept the
+quick check busy for minutes.
+
+**One replay had a failure** the two before it did not have: Git could not list the files of a commit that it had listed twice. 60 more tries and then 8,665, twelve at a time, all went through. I do not know why it
+happened. Reading is harmless to repeat, so it is asked once more, and if it fails again the error carries what Git said, which it had not.
+
+**What it said rightly.** Four of 301 commits "do not hold". I looked at each in the repository: all four are true. A test committed without the module it tests, another without the function, a call with an
+argument the function got only hours later, and an undefined name that is in that project to this day. That is what this tool is for, and it is the first time I have seen it on
+history that nobody made for the purpose. The owner was told about the last one in the conversation; nothing in that project was touched.
+
+**At the end of the night**: Python 959 tests (2 skipped), JS 260, acceptance 38 of 38, the package built, real VS Code 46 of 46.
+
+That last number I had first left out, with the reason that no JavaScript had changed. Then I ran it after all, and 19 of 46 failed. The version that was pushed, run as a control from a copy,
+had 2 failures, others; the new one from a copy the same 2. So it was not the change. The 2 were the check's own: on a fast disk the watcher of `stages.json` reloads the canvas before the
+reload that folds the new card, and the check looked in between. It waits now, and the copy where it had failed twice has 46 of 46. The 19 came once and not again in the four runs of the new code after it: the
+canvas had not heard of a file written seconds after the window opened. I do not know why; it is in the handoff as open. Nothing of this is committed, pushed or installed; that is the owner's to say.
+
+**What the owner decided** (2026-12-31, morning, asked with two questions): "提交并推送 (Recommended)" and "帮我更新 (Recommended)".

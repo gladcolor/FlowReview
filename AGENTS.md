@@ -64,7 +64,7 @@ what is done, what is verified, what is next). That is the whole handoff.
 ## Everyday commands (run from the repo root)
 
 ```bash
-python tools/run_tests.py            # all Python + JS tests (952 + 260; about 17 minutes, the JS ones two of them: they type commands into every shell found)
+python tools/run_tests.py            # all Python + JS tests (959 + 260; about 17 minutes, the JS ones two of them: they type commands into every shell found)
 python tools/run_tests.py python     # Python only; add a pattern: python "test_runs*.py"
 python tools/run_tests.py js         # JS only (uses VS Code's bundled Node)
 python tools/acceptance.py           # spec §8 end to end at the model level (38 checks)

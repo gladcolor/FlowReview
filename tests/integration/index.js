@@ -380,7 +380,8 @@ async function run() {
     const version = panel.bundle.graphVersion;
     assert.strictEqual(stages().length, 0);
     await panel.onMessage({ type: 'stage', op: 'add', nodes: [before[1], before[2]], title: 'Prepare the data' });
-    await until(() => stages().length === 1, 'the stage');
+    // on a fast disk the watcher of stages.json reloads first; the reload that folds the card follows it
+    await until(() => stages().length === 1 && !panel.loading, 'the stage');
     const stage = stages()[0];
     assert.strictEqual(stage.label, 'Prepare the data');
     assert.ok(stage.author.startsWith('human:'), 'the person at the canvas is the author: ' + stage.author);

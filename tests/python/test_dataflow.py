@@ -102,6 +102,54 @@ class Unset(unittest.TestCase):
         self.assertEqual(self.new("for n in range(3):\n    try:\n        y = g(x)\n        break\n    except OSError:\n        print(n)\nreturn y"),
                          [("look", "flow-unset", "y")])
 
+    #: a loop that looks for something, and what comes after is only reached when it was found
+    FOUND = ("got = None\nfor y in x:\n    got = y or None\n    if got:\n        break\nif not got:\n    return 0\nreturn y",
+             "got = None\nfor y in x:\n    if y:\n        got = y\n        break\nif got is None:\n    raise ValueError(x)\nz = [y for a in (1, 2)]\nreturn z",
+             "got = None\nfor v in x:\n    y = v + 1\n    if y > 2:\n        got = y\n        break\nif got is None:\n    return 0\nreturn y",
+             "n = 0\nfor y in x:\n    n += 1\nif n:\n    print(y)\nreturn n",
+             "got = None\nfor y in x:\n    got = 1\nif got is not None and x:\n    print(y)\nreturn 1",
+             "got = None\nwhile got is None:\n    y = len(x)\n    if y > 100:\n        continue\n    got = y\nreturn y",
+             "got = None\nfor n, v in enumerate(x):\n    if got is None or v > got:\n        got = v\n        print(v)\n        y = n\nif got is None:\n    return 0\nreturn y, got",
+             "got, n = -1, 0\nfor v in x:\n    if v > got:\n        got, y = v, n\n    n += 1\nif got < 0 or not x:\n    return 0\nreturn y",
+             "found = False\nfor y in x:\n    if y > 2:\n        found = True\n        break\nif not found:\n    raise KeyError(x)\nreturn y",
+             "n = 0\nfor v in x:\n    for y in range(v):\n        n += y\nif n == 0:\n    y = 5\nelse:\n    print(y)\nreturn y",
+             "got = None\nfor got, y in enumerate(x):\n    print(got)\nassert got is not None\nreturn y")
+    #: the same but for one thing, and an empty list or another value stops each of them
+    NOT_FOUND = ("got = 1\nfor y in x:\n    got = y\nif not got:\n    return 0\nreturn y",
+                 "got = None\nfor y in x:\n    got = y\nprint(got)\ngot = 1\nif not got:\n    return 0\nreturn y",
+                 "got = None\nfor y in x:\n    got = y\nelse:\n    got = got or 1\nif not got:\n    return 0\nreturn y",
+                 "got = None\nfor y in x:\n    got = y\nif not got:\n    print(got)\nreturn y",
+                 "got = 0\nfor y in x:\n    got = y\nif got is None:\n    return 0\nreturn y",
+                 "got = None\nfor v in x or [1]:\n    got = v\n    if v > 5:\n        y = v\nif not got:\n    return 0\nreturn y",
+                 "got = None\nfor v in x or [1]:\n    got = v\n    if v < 5:\n        break\n    y = v\nif not got:\n    return 0\nreturn y",
+                 "got = []\nfor y in x:\n    got = [y]\ngot.append(1)\nif not got:\n    return 0\nreturn y",
+                 "got = None\nfor y in x:\n    got = y\nif not got and x:\n    return 0\nreturn y",
+                 "got = -1\nfor y in x:\n    got = y\nif not got:\n    return 0\nreturn y",
+                 "got = None\nfor v in x or [1]:\n    try:\n        got = v\n        y = v / 0\n    except ZeroDivisionError:\n        print(v)\nif got is None:\n    return 0\nreturn y",
+                 "got = None\nfor v in x or [0]:\n    if v:\n        y = v\n    else:\n        y = got = 1\n        del y\nif got is None:\n    return 0\nreturn y")
+
+    def test_what_was_looked_for_and_found_is_set(self):
+        for body in self.FOUND:
+            self.assertEqual(self.new(body), [], body)
+            got = ticks(None, "def f(x):\n" + "".join("    %s\n" % line for line in body.split("\n")))
+            self.assertEqual(got["set"][1:], (0, []), body)
+
+    def test_what_only_looks_like_that_is_told_and_stops(self):
+        for body in self.NOT_FOUND:
+            self.assertEqual(self.new(body), [("look", "flow-unset", "y")], body)
+            space = {}
+            exec("def f(x):\n" + "".join("    %s\n" % line for line in body.split("\n")), space)
+            with self.assertRaises(UnboundLocalError, msg=body):
+                space["f"]([])
+
+    def test_what_is_only_added_to_under_the_same_question(self):
+        body = "if log:\n    seen = []\nfor v in x:\n    if log:\n        seen%s\nif log:\n    print(seen)\nreturn x"
+        for how in (".append(v)", " += [v]", " = seen + [v]"):
+            self.assertEqual(self.new(body % how, "x, log"), [], how)
+            self.assertNotIn("set", ticks(None, "def f(x, log):\n" + "".join("    %s\n" % line for line in (body % how).split("\n"))), how)
+        self.assertEqual(self.new("if log:\n    seen = []\nfor v in x:\n    seen.append(v)\nreturn x", "x, log"), [("look", "flow-unset", "seen")])
+        self.assertEqual(self.new("for v in x:\n    if v:\n        seen = [v]\n    seen.append(v)\nreturn x"), [("look", "flow-unset", "seen")])
+
     def test_what_was_so_before_is_not_told(self):
         body = "def f(x):\n    if x:\n        y = 1\n%s    return y\n"
         self.assertEqual(told(body % "", body % "    print(x)\n"), [])

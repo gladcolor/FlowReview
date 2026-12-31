@@ -209,8 +209,14 @@ class Problems:
                                 self._set_outside.add(arg.value.split(".")[-1])
         return None in self._set_outside or attr in self._set_outside
 
-    def defines(self, mod, name, seen=()):
-        """True, False, or None when reading cannot tell."""
+    def defines(self, mod, name, told=None):
+        """True, False, or None when reading cannot tell. ``told``: what was found for the modules on the way."""
+        told = {} if told is None else told
+        told[mod.relpath] = None                             # until it is known: they import from each other
+        told[mod.relpath] = self._defines(mod, name, told)
+        return told[mod.relpath]
+
+    def _defines(self, mod, name, told):
         if mod.error or mod.tree is None:
             return None
         info = self.module(mod)
@@ -223,13 +229,13 @@ class Problems:
         unsure = False
         for star in mod.star_imports:
             target = star.module and self.project.find_module(star.module, mod)
-            if not target or target.relpath in seen:
+            if not target:
                 unsure = True
                 continue
-            told = self.defines(target, name, tuple(seen) + (mod.relpath,))
-            if told:
+            found = told[target.relpath] if target.relpath in told else self.defines(target, name, told)
+            if found:
                 return None if name.startswith("_") else True
-            unsure = unsure or told is None
+            unsure = unsure or found is None
         return None if unsure else False
 
     def find(self, dotted, importer):

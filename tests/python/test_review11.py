@@ -92,6 +92,31 @@ class Reading(ChangeCase):
         check.ran = {"app/stats.py", ("app/stats.py", 10)}
         self.assertEqual(check.result()["verdict"], "unknown")
 
+    def test_packages_that_import_everything_from_each_other(self):
+        """Eight files with `from … import *` of each other: every way through them was tried, which are millions."""
+        from flowreview import problems
+        from flowreview.project import Project
+        names = "abcdefgh"
+        self.write({"p/%s.py" % n: "".join("from p.%s import *\n" % m for m in names if m != n) + ("def last():\n    return 1\n" if n == "h" else "") for n in names})
+        self.write({"p/__init__.py": "", "use.py": "from p.a import last, never\nlast()\n"})
+        looked = [0]
+
+        class Counting(Project):
+            def find_modules(self, *args):
+                looked[0] += 1
+                if looked[0] > 3000:
+                    raise AssertionError("it goes round and round")
+                return super().find_modules(*args)
+        project = Counting(self.root)
+        use = project.module("use.py")
+        found = project.resolve_in_module(use, "last")
+        self.assertEqual((found.kind, found.module.relpath), ("function", "p/h.py"))
+        self.assertEqual(project.resolve_in_module(use, "never").kind, "unknown")
+        self.assertEqual(project.resolve_dotted(use, "last").module.relpath, "p/h.py")
+        looked[0] = 0
+        told = problems.Problems(project, project.files())
+        self.assertEqual([told.defines(project.module("p/a.py"), n) for n in ("last", "never")], [True, None])
+
     def test_ordinary_idioms(self):
         self.write({"src/ns/mod.py": b"\xef\xbb\xbfdef go(*args):\r\n\treturn args\r\n",
                     "src/ns/more.py": "from .mod import go\ngo(1, 2)\n",
@@ -222,6 +247,27 @@ class GitAndHook(ChangeCase):
                 f.write(text.replace(b"\n", b"\r\n"))
             with patch.dict(os.environ, HOME=home, USERPROFILE=home):
                 self.assertEqual(self.check()["files"], [])
+
+    def test_git_is_asked_once_more_and_says_why(self):
+        """One of some thousand reads failed on a busy machine. That is no reason to show an error."""
+        self.write({"a.py": "def f():\n    return 1\n"})
+        self.commit("one")
+        self.write({"a.py": "def f():\n    return 2\n"})
+        real, failed = versions.subprocess.run, []
+
+        def flaky(most):
+            def run(cmd, *args, **kwargs):
+                key = next((a for a in cmd if a in ("ls-tree", "cat-file", "diff")), None)
+                if key and failed.count(key) < most:
+                    failed.append(key)
+                    return subprocess.CompletedProcess(cmd, 128, b"", b"warning: slow\nfatal: the disk is away\n")
+                return real(cmd, *args, **kwargs)
+            return run
+        with patch.object(versions, "PAUSE", 0), patch.object(versions.subprocess, "run", flaky(1)):
+            self.assertIn("value", self.kinds(self.check()))
+        self.assertEqual(set(failed), {"ls-tree", "cat-file", "diff"})
+        with patch.object(versions, "PAUSE", 0), patch.object(versions.subprocess, "run", flaky(99)), self.assertRaisesRegex(Exception, "the disk is away"):
+            self.check()
 
     def test_git_failure_not_empty(self):
         with patch.object(versions, "git", return_value=None), self.assertRaises(FlowReviewError):

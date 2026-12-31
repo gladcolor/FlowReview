@@ -45,6 +45,11 @@ First version.
 - A definition whose name was in use is told: it replaces the one that was there, a
   call that does not fit it any more is wrong, and a test of the same name is never run.
   A wrong call inside `pytest.raises` or `assertRaises` is what the test is about, and no finding.
+- Three false notices less, found in the history of real projects: a function that is called by a name put
+  together at run time is not called unused; a value that comes with one that was looked for and found is
+  not called unset; nor is a list that is made and filled under the same condition.
+- A project whose packages import everything from each other (`from … import *`) no longer keeps the check busy for minutes.
+  When Git fails to read something it is asked once more, and the error says what Git said.
 - A finding can be called meant, or handed to an assistant to be repaired.
 - **What was asked for.** The task can be held against the change
   (*Check it against what was asked for*, `--asked`): what it says must stay

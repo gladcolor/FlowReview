@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+import operator
 import re
 
 from . import consts
@@ -60,6 +61,7 @@ class Flow:
         self.uses, self.sets, self.changes = {}, {}, {}
         self.at = {id(s.node): i for i, s in enumerate(self.steps)}
         self.ends = False                      # the end can be reached without a return
+        self._places = None
         self.whole = len(self.steps) <= MOST and unit.kind in ("function", "module")
         if not self.whole:
             return
@@ -299,7 +301,8 @@ class Flow:
             state = self._write(i, usage, state)
             if isinstance(stmt.test, ast.Constant):
                 return self._block(stmt.body if stmt.test.value else stmt.orelse, state)
-            ways = [w for w in (self._block(stmt.body, state), self._block(stmt.orelse, state)) if w is not None]
+            ways = [w for w in (self._block(stmt.body, self._came(state, stmt.test, True)),
+                                self._block(stmt.orelse, self._came(state, stmt.test, False))) if w is not None]
             return _join(*ways) if ways else None
         if kind in ("For", "AsyncFor", "While"):
             return self._loop(stmt, i, state)
@@ -353,6 +356,19 @@ class Flow:
             if self.loops:
                 self.loops[-1][kind] = _join(self.loops[-1][kind], state) if self.loops[-1][kind] is not None else state
             return None
+        return self._came(state, stmt.test, True) if kind == "Assert" else state
+
+    def _came(self, state, test, truth):
+        """The state behind a question that came out as ``truth``. A name can be set for sure there because
+        of another one: ``best = None; for n, s in x: if …: best = s; if best is None: return; print(n)``.
+        Whatever gave ``best`` a value that passes the question has set ``n`` as well."""
+        open_ = [name for name, from_ in state.items() if UNSET in from_ and len(from_) > 1]
+        passes = [(other, can_be) for other, can_be in _passes(test, truth) if other in self.locals and other not in self.loose] if open_ else ()
+        if passes and self.unit.kind == "function":
+            self._places = self._places or _Places(self.unit.node)
+            sure = {name for name in open_ for other, can_be in passes if other != name and self._places.together(other, can_be, name)}
+            if sure:
+                state = dict(state, **{name: state[name] - {UNSET} for name in sure})
         return state
 
     def _inside(self, stmt, state):
@@ -392,6 +408,8 @@ class Flow:
                 break
             state = grown
         done = None if endless else after if once else _join(start, after) if after is not None else start
+        if done is not None and not for_:
+            done = self._came(done, stmt.test, False)
         if done is not None and stmt.orelse:
             done = self._block(stmt.orelse, done)
         if done is not None and _last_try(stmt, _names(stmt.target) if for_ else _names(stmt.test)):
@@ -477,9 +495,12 @@ class Flow:
                 if from_ == {UNSET}:
                     out.append((i, name, True))
                     continue
-                # under a question of its own the reader may know what it does
+                # under a question of its own the reader may know what it does; that it was added to
+                # under the same question (`if log: seen.append(v)`) does not say where it was made
                 mine = self.guards(i)
-                if all_of_them or any(mine <= self.guards(s) for s in from_ if isinstance(s, int)) and not _asked_first(step, name):
+                asked = any(self.steps[j].tag not in ("for", "while", "try") for j, _ in mine)
+                if all_of_them or any(mine <= self.guards(s) for s in from_ if isinstance(s, int)
+                                      and not (asked and UNSET in self.uses.get(s, {}).get(name, ()))):
                     out.append((i, name, False))
         return out
 
@@ -607,6 +628,132 @@ def _fresh(node):
     if isinstance(node, (ast.Tuple, ast.List)):
         return all(_fresh(e) for e in node.elts)
     return not isinstance(node, (ast.IfExp, ast.BoolOp)) or all(_fresh(e) for e in (getattr(node, "values", None) or [node.body, node.orelse]))
+
+
+_ASKS = {ast.Is: operator.is_, ast.IsNot: operator.is_not, ast.Eq: operator.eq, ast.NotEq: operator.ne,
+         ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge}
+_NOTHING = object()
+
+
+def _constant(node):
+    if isinstance(node, (ast.Constant, ast.UnaryOp)):
+        try:
+            return ast.literal_eval(node)
+        except (ValueError, TypeError):
+            pass
+    return _NOTHING
+
+
+def _passes(test, truth):
+    """What is known of single names when a condition came out as ``truth``: ``(name, question)``, where
+    the question says of a constant whether the name can have been that."""
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return _passes(test.operand, not truth)
+    if isinstance(test, ast.BoolOp):
+        return [p for v in test.values for p in _passes(v, truth)] if isinstance(test.op, ast.And) == truth else []
+    if isinstance(test, ast.Name):
+        return [(test.id, lambda value: bool(value) == truth)]
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Name):
+        ask, other = _ASKS.get(type(test.ops[0])), _constant(test.comparators[0])
+        if ask is None or other is _NOTHING or isinstance(test.ops[0], (ast.Is, ast.IsNot)) and other is not None and not isinstance(other, bool):
+            return []
+
+        def can_be(value):
+            try:
+                return bool(ask(value, other)) == truth
+            except TypeError:                  # None < 3 stops: nothing comes after it
+                return False
+        return [(test.left.id, can_be)]
+    return []
+
+
+class _Places:
+    """Where the statements of a function stand and what binds its names."""
+
+    def __init__(self, function):
+        self.above, self.binds, self.never = {}, {}, set()
+        queue = [(function, None)]
+        while queue:
+            node, own = queue.pop()
+            for field, value in ast.iter_fields(node):
+                for n, child in enumerate(value if isinstance(value, list) else [value]):
+                    if not isinstance(child, ast.AST):
+                        continue
+                    if isinstance(child, (ast.stmt, ast.ExceptHandler)) or type(child).__name__ == "match_case":
+                        self.above[id(child)] = (node, field, value if isinstance(value, list) else [value], n)
+                    queue.append((child, child if isinstance(child, ast.stmt) else own))
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+                self.binds.setdefault(node.id, []).append(own)
+                if isinstance(node.ctx, ast.Del):
+                    self.never.add(node.id)
+            elif isinstance(node, (ast.Global, ast.Nonlocal)):
+                self.never.update(node.names)
+            elif isinstance(node, ast.alias):
+                self.never.add((node.asname or node.name).split(".")[0])
+            elif node is not function and isinstance(node, _FUNCTIONS + (ast.ClassDef,)):
+                self.never.add(node.name)
+            else:                              # `except … as e` takes e away again; `case [a, *b]` sets it or not
+                self.never.update(n for n in (getattr(node, "name", None), getattr(node, "rest", None)) if isinstance(n, str))
+
+    def _up(self, node):
+        while id(node) in self.above:
+            place = self.above[id(node)]
+            yield place
+            node = place[0]
+
+    def together(self, other, can_be, name):
+        """Whether each statement that can have given ``other`` such a value is one with which ``name`` is set."""
+        if other in self.never or name in self.never or not self.binds.get(other):
+            return False
+        return all(value is not _NOTHING and not can_be(value) or self._with(s, name)
+                   for s in self.binds[other] for value in [self._given(s, other)])
+
+    @staticmethod
+    def _given(s, name):
+        """The constant a statement gives to a name, if that is all it does to it."""
+        if isinstance(s, ast.AnnAssign) and s.value is not None and isinstance(s.target, ast.Name):
+            return _constant(s.value)
+        if not isinstance(s, ast.Assign) or sum(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Store) for n in ast.walk(s)) != 1:
+            return _NOTHING
+        for target in s.targets:
+            if isinstance(target, ast.Name) and target.id == name:
+                return _constant(s.value)
+            if isinstance(target, ast.Tuple) and isinstance(s.value, ast.Tuple) and len(target.elts) == len(s.value.elts) \
+                    and not any(isinstance(e, ast.Starred) for e in target.elts + s.value.elts):
+                for e, v in zip(target.elts, s.value.elts):
+                    if isinstance(e, ast.Name) and e.id == name:
+                        return _constant(v)
+        return _NOTHING
+
+    @staticmethod
+    def _sets(s, name):
+        """Whether a plain statement has set the name when it is through."""
+        targets = s.targets if isinstance(s, ast.Assign) else [s.target] if isinstance(s, ast.AugAssign) or isinstance(s, ast.AnnAssign) and s.value is not None else []
+        return any(name in _stored(t) for t in targets)
+
+    def _with(self, s, name):
+        if self._sets(s, name) or isinstance(s, (ast.For, ast.AsyncFor)) and name in _stored(s.target):
+            return True
+        inside = False                         # an error may be caught between the two
+        for parent, field, block, n in self._up(s):
+            if any(self._sets(b, name) for b in block[:n]):
+                return True
+            if isinstance(parent, (ast.For, ast.AsyncFor)) and field == "body" and name in _stored(parent.target):
+                return True
+            inside = inside or isinstance(parent, (ast.With, ast.AsyncWith)) or type(parent).__name__ in ("Try", "TryStar")
+        if inside or not isinstance(s, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            return False
+        _, _, block, n = self.above[id(s)]
+        for later in block[n + 1:]:
+            if not isinstance(later, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Expr)):
+                return False
+            if self._sets(later, name):
+                return True
+        return False
+
+
+def _stored(target):
+    return {n.id for n in ast.walk(target) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
 
 
 def _asked_first(step, name):

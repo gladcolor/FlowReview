@@ -545,6 +545,39 @@ class ToLookAt(ChangeCase):
         self.append("app/stats.py", "def spread(values):\n    return max(values) - min(values)\n")
         self.assertEqual(self.one(self.check(), "unused-function")["function"], "app/stats.py::spread")
 
+    def test_a_function_that_is_found_by_a_name_made_up_at_run_time(self):
+        """Of ten functions told as unused in the history of real projects, eight were called like this."""
+        new = "def read_csv(job):\n    return job\n"
+        for how in ("globals()['read_' + kind](1)", "globals()[f'read_{kind}'](1)", "globals()['read_%s' % kind](1)", "globals().get('read_{}'.format(kind))(1)",
+                    "globals()[kind](1)", "[f(1) for name, f in list(globals().items()) if name.startswith(kind)]", "getattr(sys.modules[__name__], kind)(1)"):
+            with self.subTest(how=how):
+                self.write({"app/jobs.py": "import sys\n\n\ndef start(kind):\n    return %s\n" % how})
+                self.commit("jobs")
+                self.append("app/jobs.py", new)
+                self.assertNotIn("unused-function", self.kinds(self.check()))
+        self.write({"app/jobs.py": "def start():\n    return 1\n", "app/main.py": "from app import jobs\n\n\ndef run(kind):\n    return getattr(jobs, 'read_' + kind)(1), getattr(jobs, kind)\n"})
+        self.commit("from another file")
+        self.append("app/jobs.py", new)
+        self.assertNotIn("unused-function", self.kinds(self.check()))
+        cls = "class Jobs:\n    def start(self, kind, other):\n        return %s\n"
+        for how, main in (("getattr(self, kind)(1)", ""), ("1", "def run(jobs, kind):\n    do = getattr(jobs, kind, None)\n    return do(1)\n"),
+                          ("1", "def run(jobs, kind):\n    name = 'read_' + kind\n    return getattr(jobs, name)\n")):
+            with self.subTest(how=how, main=main):
+                self.write({"app/jobs.py": cls % how, "app/main.py": main})
+                self.commit("methods")
+                self.write({"app/jobs.py": cls % how + "\n    def read_csv(self, job):\n        return job\n"})
+                self.assertNotIn("unused-function", self.kinds(self.check()))
+        self.write({"app/jobs.py": cls % "getattr(other, kind), self.__dict__['kind'], vars(self).update(kind=1)", "app/main.py": ""})
+        self.commit("the values of another object")
+        self.write({"app/jobs.py": cls % "getattr(other, kind), self.__dict__['kind'], vars(self).update(kind=1)" + "\n    def read_csv(self, job):\n        return job\n"})
+        self.assertIn("unused-function", self.kinds(self.check()))
+
+    def test_a_name_made_up_for_something_else(self):
+        self.write({"app/jobs.py": "def start(kind, item):\n    return globals()['write_' + kind](1), globals()['start'], getattr(item, kind), getattr(item, 'size')\n"})
+        self.commit("jobs")
+        self.append("app/jobs.py", "def read_csv(job):\n    return job\n")
+        self.assertEqual(self.one(self.check(), "unused-function")["function"], "app/jobs.py::read_csv")
+
     def test_code_after_a_return(self):
         self.edit("app/stats.py", ("    return sum(values) / len(values)", "    return 0\n    return sum(values) / len(values)"))
         self.assertIn("unreachable", self.kinds(self.check()))

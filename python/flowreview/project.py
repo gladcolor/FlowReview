@@ -343,6 +343,7 @@ class Project:
         self._modules = {}
         self._files = None
         self._beside = {}
+        self._resolved, self._asking = {}, None
         self._search_roots = [""]
         for extra in (extra_roots or []):
             self.add_search_root(extra)
@@ -396,6 +397,7 @@ class Project:
             rel = ""
         if rel not in self._search_roots:
             self._search_roots.append(rel)
+            self._resolved.clear()
 
     # -- module lookup -----------------------------------------------------
     def find_module(self, dotted_name, importer=None):
@@ -484,7 +486,26 @@ class Project:
 
     def resolve_in_module(self, module, name, depth=0):
         """Resolve a top-level name defined or imported in ``module``."""
-        if depth > 12:
+        key = (module, name)
+        if key in self._resolved:
+            return self._resolved[key]
+        first = self._asking is None
+        if first:
+            self._asking = {}
+        elif key in self._asking:              # files that import everything from each other: once is enough
+            return self._asking[key]
+        self._asking[key] = UNKNOWN
+        try:
+            found = self._asking[key] = self._resolve_in_module(module, name, depth)
+        finally:
+            if first:
+                self._asking = None
+        if first:
+            self._resolved[key] = found
+        return found
+
+    def _resolve_in_module(self, module, name, depth):
+        if depth > 50:
             return Resolution("unknown", note="import chain too deep")
         if module.error:
             return Resolution("unknown", module=module,
