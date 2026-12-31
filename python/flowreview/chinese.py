@@ -229,7 +229,10 @@ _WEAKER = {"gone": "已删除", "checks less": "检查变少", "skipped": "被�
 # what stands around the sentences where the result is written as text
 HEADINGS = {
     "%s. %s": "%s。%s", "DOES NOT HOLD": "不成立", "CANNOT TELL": "无法判断", "HOLDS": "成立",
-    "%s -> %s, %s": "%s → %s，%s", "your last message": "你的上一条消息", "what you saw last": "你上次看过时", "when watching began": "开始留意时", "an earlier message of yours": "你较早的一条消息", "the folder as it is": "当前文件夹",
+    "%s -> %s, %s": "%s → %s，%s", "your last message": "你的上一条消息", "what you saw last": "你上次看过时", "when watching began": "开始留意时",
+    "What you saw last is not in the history of what is checked out now, so this is held against the last commit only: what is committed already is not told.": "你上次看过的版本不在当前分支的历史里，所以这里只对比上次提交：已经提交的改动没有列出。",
+    "What was there when watching began is not in the history of what is checked out now, so this is held against the last commit only: what is committed already is not told.": "开始留意时的版本不在当前分支的历史里，所以这里只对比上次提交：已经提交的改动没有列出。",
+    "an earlier message of yours": "你较早的一条消息", "the folder as it is": "当前文件夹",
     "%d file": "%d 个文件", "%d files": "%d 个文件", "%d step": "%d 步", "%d steps": "%d 步",
     "Tests run on this code: %d passed, %d failed, %d skipped": "在这份代码上运行的测试：%d 个通过，%d 个失败，%d 个跳过",
     "Tests, last run on earlier code: %d passed, %d failed, %d skipped": "测试上次运行时代码还是旧的：%d 个通过，%d 个失败，%d 个跳过",

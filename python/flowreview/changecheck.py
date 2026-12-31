@@ -1898,6 +1898,8 @@ def _spread(items, limit):
 
 
 MOMENTS = {"seen": "what you saw last", "start": "when watching began"}
+LEFT = {"seen": "What you saw last is not in the history of what is checked out now, so this is held against the last commit only: what is committed already is not told.",
+        "start": "What was there when watching began is not in the history of what is checked out now, so this is held against the last commit only: what is committed already is not told."}
 
 
 def text(result, limit=16, brief=False, lang="en"):
@@ -1913,6 +1915,8 @@ def text(result, limit=16, brief=False, lang="en"):
         lines.append(say("%s -> %s, %s") % (say("an earlier message of yours") if since.get("asked") == "earlier" else say("your last message") if since.get("asked") or since.get("moment") == "asked" else say(MOMENTS[since["moment"]]) if since.get("moment") else since["ref"] if since["ref"] == "HEAD" else since["commit"][:10],
                                        until["commit"][:10] if until["commit"] else say("the folder as it is"),
                                             count(len(result["files"]), "%d file", "%d files")))
+        if since.get("left"):
+            lines.append(say(LEFT[since["left"]["moment"]]))
     if result.get("tested"):
         ran = result["tested"]
         lines.append(say("Tests run on this code: %d passed, %d failed, %d skipped" if ran["state"] == "current" else

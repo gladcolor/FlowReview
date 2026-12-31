@@ -128,6 +128,21 @@ class Hook(Turn):
                               input=json.dumps({"hook_event_name": "Stop", "session_id": "s1", "cwd": inside}).encode())
         self.assertIn("leave `LIMIT` as it is", json.loads(done.stdout)["systemMessage"])
 
+    def test_a_commit_that_was_written_again_during_the_turn(self):
+        self.send("Raise the limit. Do not change `mean`.")
+        self.edit("app/stats.py", ("values = values[skip:]", "values = values[skip + 1:]"))
+        self.git("commit", "-qa", "--amend", "-m", "again")
+        told = self.stop()
+        self.assertIn("your last message -> the folder as it is, 1 file", told)
+        self.assertIn("the task says to leave `mean` as it is, and it changed", told)
+
+    def test_a_turn_that_was_interrupted_and_then_written_again(self):
+        self.send("Raise the limit.")
+        self.edit("app/stats.py", ("LIMIT = 10", "LIMIT = 20"))      # interrupted: no Stop
+        self.send("Go on.")
+        self.git("commit", "-qa", "--amend", "-m", "again")
+        self.assertIn("an earlier message of yours -> the folder as it is, 1 file", self.stop())
+
     def test_another_branch(self):
         self.edit("app/stats.py", ("LIMIT = 10", "LIMIT = 11"))
         self.commit("second")
@@ -293,6 +308,65 @@ class Moments(Turn):
         self.git("checkout", "-q", "-")
         out = self.ask("--from", "auto")
         self.assertEqual((out["since"]["ref"], out["files"], self.ask("--commits")["moments"]), ("HEAD", [], []))
+        # that nothing is told of the commits here must not pass for "nothing has changed"
+        self.assertEqual(out["since"]["left"]["moment"], "seen")
+        for lang, words in (("en", "What you saw last is not in the history"), ("zh", "你上次看过的版本不在当前分支的历史里")):
+            done = subprocess.run([sys.executable, "-I", CLI, "--root", self.root, "check-change", "--from", "auto", "--text", "--lang", lang], capture_output=True)
+            self.assertIn(words, done.stdout.decode("utf-8"))
+        self.assertNotIn("left", self.ask()["since"])             # asked for the commit: nothing was left
+        self.git("checkout", "-q", "other")
+        self.assertEqual(self.ask("--from", "auto")["since"]["moment"], "seen")
+
+    def test_a_commit_that_was_written_again_hides_nothing(self):
+        self.ask("--mark", "seen")
+        self.edit("app/stats.py", ("values = values[skip:]", "values = values[skip + 1:]"))
+        self.git("commit", "-qa", "--amend", "-m", "put into the commit that was seen")
+        out = self.ask("--from", "auto")
+        self.assertEqual((out["since"].get("moment"), [f["key"] for f in out["functions"]]), ("seen", ["app/stats.py::mean"]))
+        self.assertEqual([m["moment"] for m in self.ask("--commits")["moments"]], ["seen"])
+
+    def test_a_rebase_hides_nothing(self):
+        self.git("checkout", "-q", "-b", "work")
+        self.write({"app/extra.py": "def extra():\n    return 1\n"})
+        self.commit("on the branch")
+        self.git("checkout", "-q", "-")
+        self.write({"app/other.py": "def other():\n    return 1\n"})
+        self.commit("meanwhile")
+        self.git("checkout", "-q", "work")
+        self.ask("--mark", "seen")
+        self.edit("app/stats.py", ("values = values[skip:]", "values = values[skip + 1:]"))
+        self.commit("changed by the assistant")
+        self.git("rebase", "-q", "@{-1}")
+        out = self.ask("--from", "auto")
+        # what the rebase brought in is new to the person too, as after a merge; what they had seen is not told again
+        self.assertEqual((out["since"].get("moment"), sorted(f["path"] for f in out["files"])), ("seen", ["app/other.py", "app/stats.py"]))
+
+    def test_a_rebase_that_stopped_half_way(self):
+        self.git("checkout", "-q", "-b", "work")
+        self.edit("app/stats.py", ("LIMIT = 10", "LIMIT = 11"))
+        self.commit("on the branch")
+        self.git("checkout", "-q", "-")
+        self.edit("app/stats.py", ("LIMIT = 10", "LIMIT = 12"))
+        self.commit("meanwhile")
+        self.git("checkout", "-q", "work")
+        self.ask("--mark", "seen")
+        stopped = subprocess.run(["git", "-C", self.root, "rebase", "-q", "@{-1}"], capture_output=True)
+        self.assertNotEqual(stopped.returncode, 0, "the two changes are in each other's way")
+        self.assertEqual(self.ask("--from", "auto")["since"].get("moment"), "seen")
+        self.git("checkout", "-q", "--theirs", "app/stats.py")
+        self.edit("app/stats.py", ("LIMIT = 11", "LIMIT = 13"))
+        out = self.ask("--from", "auto")
+        self.assertEqual((out["since"].get("moment"), [f["path"] for f in out["files"]]), ("seen", ["app/stats.py"]))
+        self.git("add", ".")
+        self.git("-c", "core.editor=true", "rebase", "--continue")
+        self.assertEqual([f["path"] for f in self.ask("--from", "auto")["files"]], ["app/stats.py"])
+
+    def test_a_moment_without_a_branch(self):
+        self.git("checkout", "-q", "--detach")
+        self.ask("--mark", "seen")
+        self.edit("app/stats.py", ("LIMIT = 10", "LIMIT = 20"))
+        self.git("commit", "-qa", "--amend", "-m", "again")
+        self.assertEqual(self.ask("--from", "auto")["since"]["left"]["moment"], "seen")          # no branch then, none now: they need not be one line of work
 
     def test_told_in_words(self):
         self.ask("--mark", "seen")

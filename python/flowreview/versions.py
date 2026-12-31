@@ -363,6 +363,20 @@ def comes_after(root, commit):
     return git(root, "merge-base", "--is-ancestor", commit, "HEAD") is not None
 
 
+def branch_of(root):
+    """The branch that is checked out, or None when there is none. Half way through a rebase it is the
+    one that is written again: Git has none checked out then."""
+    name = (git(root, "symbolic-ref", "--quiet", "HEAD") or b"").decode("utf-8", "replace").strip()
+    for note in () if name else ("rebase-merge/head-name", "rebase-apply/head-name"):
+        path = git(root, "rev-parse", "--git-path", note)
+        try:
+            with open(os.path.join(root, os.fsdecode((path or b"").rstrip(b"\r\n"))), encoding="utf-8", errors="replace") as f:
+                name = name or f.read(1000).strip()
+        except OSError:
+            continue
+    return name if name.startswith("refs/heads/") else None
+
+
 def _since_then(changed, names, was, folder):
     """What differs from the folder as ``was`` says it stood. ``names``: the files of the commit."""
     held = (names | {p for p, then in was.items() if then}) - {p for p, then in was.items() if not then}

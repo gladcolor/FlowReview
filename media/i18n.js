@@ -28,6 +28,7 @@
     'task, line {n}': '任务第 {n} 行',
     'What this commit did: {what}': '这次提交做了什么：{what}',
     'The folder as it is, against the last commit': '当前文件夹，对比上次提交',
+    'The folder as it is, against the last commit only. What was there when you last looked ({what}) is not in the history of this branch, and what is committed already is not told': '当前文件夹，只对比上次提交。你上次看过的版本（{what}）不在当前分支的历史里，已经提交的改动没有列出',
     'The folder as it is, against {what}': '当前文件夹，对比 {what}',
     'What was said about it': '对这次改动的说法',
     'Check what was said about it': '核对对这次改动的说法',

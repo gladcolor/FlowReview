@@ -294,6 +294,7 @@
     const d = state.data;
     if (!live()) return t('What this commit did: {what}', { what: state.compared.until || d.until.commit.slice(0, 8) });
     if (d.since.moment) return t(MOMENT[d.since.moment] || 'The folder as it is, against {what}', { what: clock(d.since.at) });
+    if (d.since.left) return t('The folder as it is, against the last commit only. What was there when you last looked ({what}) is not in the history of this branch, and what is committed already is not told', { what: clock(d.since.left.at) });
     if (d.since.ref === 'HEAD') return t('The folder as it is, against the last commit');
     return t('The folder as it is, against {what}', { what: state.compared.since || d.since.commit.slice(0, 8) });
   }

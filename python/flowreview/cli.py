@@ -499,6 +499,8 @@ def cmd_check_change(args):
     if then:
         del result["since"]["asked"]
         result["since"].update(moment=then["moment"], at=then["at"])
+    elif args.moment and args.since == "HEAD" and asked.left(args.root):
+        result["since"]["left"] = asked.left(args.root)       # there is a moment, and it does not count here: that has to be said
     if args.flows and not args.until:
         result["stands"] = stands if stands and asked.digest(args.root) == stands else None
     if args.text:

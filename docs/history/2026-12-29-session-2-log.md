@@ -572,3 +572,27 @@ of it. With the telling taken out, three of the tests fail. My first try at taki
 **Now**: JS 267, real VS Code 47 of 47, the package built with the new file in it. Python (959) and acceptance (38) are from before; no Python has changed.
 
 **What the owner decided** (2026-12-31, asked with three questions): "提交并推送 (Recommended)", "帮我更新 (Recommended)", and on the undefined name in their other project "先给我看改法": show the change first, touch nothing.
+
+## 2026-12-31, afternoon: a rebase hid a wrong change
+
+`src/sweep.js` was committed (`edb4930`), pushed and installed. For the owner's other project I tried the two-line change in a scratch copy, with made-up pictures through the whole path, and showed it to them; nothing there was touched.
+
+While waiting for their trial I took two things from the list "not verified" in the handoff, no new features. One was "a rebase between two changes".
+
+**What I found.** The person has seen the code. The assistant gives a function a second argument, forgets the caller, commits and rebases. The check: "HOLDS. Nothing changed." With a plain commit in place of the rebase it said
+"DOES NOT HOLD", with the line. The same with `--amend`, and in the hook of an assistant, which stayed silent. Assistants do both all the time.
+
+**Why.** A kept moment counted only while its commit was in the history of what is checked out, so that going to another branch does not pour out that branch. After a rebase the commit is not in the history either, and the check fell back
+to the last commit, which by then held the change. A test of mine (`test_review14.py`) had even written this down as right. It was a decision about branches that nobody had thought through for commits that are written again.
+
+**Now.** The moment keeps the name of its branch. On the same branch it counts, whatever became of the commit (half way through a rebase too, when Git has no branch checked out). What the rebase brought in is told with it, as after a merge.
+On another branch the check still falls back, and now it says so (`since.left`), in the text and on the page: what is committed there is not told.
+
+**Shown by** seven new tests of the moments and the hook, six of which I saw fail first (the seventh, the rebase that stops, came with the last part of the repair), and one of the page. The rebase was also tried by hand in a repository of its own before the repair.
+
+**The other one**, `--beside` on a project that is installed in place, was right: it is refused, no run is kept as "before". It has a test now. The case showed a limit that stays: a package in a folder such as `lib/`, found only through the environment,
+is not followed by the static analysis, so the run on the new code is not matched to the changed function, and the page says that no kept run shows it.
+
+**Now**: Python 966 (2 skipped), JS 268, acceptance 38 of 38, real VS Code 47 of 47. In the full run one test failed, the new one about `--beside`: I had expected more of the page than it can know, and then written the verdict's name wrongly. It was corrected twice and its file run again by itself.
+
+**What the owner decided** (2026-12-31, asked with two questions): "提交、推送并更新 (Recommended)", and for the undefined name in their other project "改，并补一个测试 (Recommended)".

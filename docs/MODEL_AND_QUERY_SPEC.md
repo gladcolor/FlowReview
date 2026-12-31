@@ -1221,8 +1221,12 @@ against a commit. `--mark seen` keeps how it stands now: the person said they ha
 looked at it (agents do not pass this). `--mark start` is kept by the extension when a
 window opens. `--from` compares with such a moment, or with the last message the hook
 kept (`asked`); `auto` takes `seen`, else `start`, else `--since`. `since` then has
-`moment` and `at`. A moment counts only while the commit it was kept on is in the history
-of what is checked out; otherwise `moment-missing`. Like the message of the hook it is one file
+`moment` and `at`. A moment counts while the commit it was kept on is in the history
+of what is checked out, or the branch it was kept on is still the one checked out (its commits were
+written again: `--amend`, a rebase, also one that stopped half way); otherwise `moment-missing`. With
+`auto` the comparison is then with the last commit, and `since.left` (`moment`, `at`) says which
+moment did not count: what is committed already is not told, so "nothing changed" is no
+statement about it. Like the message of the hook it is one file
 in the temporary folder of the system, for its owner only. With `--flows` the result has
 `stands`, a digest of how the folder stood when it was checked; `--expect` with it refuses the mark
 (`moved-on`) when something has changed since, because nobody has looked at that. If the digests
@@ -1433,7 +1437,7 @@ their event from stdin, exits 0 and never blocks. With `--lang zh` it speaks Chi
   is not committed. Of the message, only a `wrong` `asked-not-to` is told: in a
   conversation nothing can be said to be missing yet.
 - Without a kept message (only the `Stop` hook is installed, another session,
-  another branch) it compares with `HEAD`, as `check-change` does.
+  another branch that does not come after it) it compares with `HEAD`, as `check-change` does.
 
 The project is `CLAUDE_PROJECT_DIR` when `cwd` lies in it, else `cwd` (or `--root`).
 Two files for a project lie in the temporary folder of the system, for their owner

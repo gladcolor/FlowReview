@@ -18,6 +18,8 @@ First version.
   (`flowReview.afterChange`: `open`, `status`, `off`). It shows what is new
   since you last pressed *I have seen this*. A change that VS Code does not tell its
   extensions of is found as well, at the latest some 20 seconds later (longer in very large folders).
+  A change that was committed and then amended or rebased is told like any other. When
+  you have gone to another branch, the page says that it tells only what is not committed.
 - **What the program does now.** The page has the flow of every changed function
   step by step, with a value followed on a press; the parameters that steer it,
   before and now; what a run before the change and one after it really gave;

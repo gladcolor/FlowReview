@@ -20,6 +20,14 @@ const show = (more) => {
   page.send(Object.assign({ type: 'check', data: demo.result, asked: demo.asked, said: demo.report, against: demo.against, compared: {}, settings: { language: 'en' } }, more));
 };
 
+test('the page: when the branch is another one than was looked at, that is said, and "nothing changed" does not stand alone', () => {
+  const since = { ref: 'HEAD', commit: demo.result.since.commit };
+  show({ data: Object.assign({}, demo.result, { since }) });
+  assert.ok(text().includes('against the last commit') && !text().includes('last commit only'));
+  show({ data: Object.assign({}, demo.result, { since: Object.assign({ left: { moment: 'seen', at: '2026-12-31T10:00:00Z' } }, since) }) });
+  assert.match(text(), /against the last commit only\. What was there when you last looked .* is not in the history of this branch/);
+});
+
 test('the page: the verdict first, then what is wrong, what to look at, what was not seen, and what changed', () => {
   show();
   assert.match(all('h1')[0].textContent, /Does not hold/);

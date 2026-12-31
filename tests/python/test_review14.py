@@ -418,7 +418,7 @@ class GitReview(ChangeCase):
         digest = self.cli("check-change", "--from", "auto", "--flows")["stands"]
         self.git("commit", "--amend", "-qm", "rewrite")
         self.assertEqual(self.cli("check-change", "--mark", "start", "--expect", digest, expect_ok=False)["error"]["code"], "moved-on")
-        self.assertNotIn("moment", self.cli("check-change", "--from", "auto")["since"])
+        self.assertEqual(self.cli("check-change", "--from", "auto")["since"]["moment"], "start")     # the same branch: written again, not left
         self.cli("check-change", "--mark", "start")
         self.git("checkout", "-q", "--detach", "HEAD~1")
         self.assertEqual(self.cli("check-change", "--from", "start", expect_ok=False)["error"]["code"], "moment-missing")

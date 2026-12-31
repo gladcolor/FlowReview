@@ -105,6 +105,22 @@ class Beside(ChangeCase):
         self.record("--beside", "--like", "r_1")
         self.assertEqual([r["name"] for r in self.ran()["ran"]["result"] if r.get("differs")], ["total"])
 
+    def test_a_project_that_is_installed_in_place(self):
+        # as after `pip install -e`: the package is found through the environment, wherever the call is made from,
+        # and the copy of the version before would be run with the code as it is now
+        self.write({"lib/parts/__init__.py": "", "lib/parts/scale.py": SCALE, "run_it.py": "from parts import scale\n\n\ndef go(values):\n    return scale.total(values)\n"})
+        self.commit("scale")
+        self.edit("lib/parts/scale.py", ("gain=1.1", "gain=1.0"))
+        done = subprocess.run([sys.executable, RECORDER, "--root", self.root, "--beside", "--entry", "run_it.py::go", "--call-json", '{"args": [[10, 20]]}'],
+                              capture_output=True, cwd=self.root, env=dict(os.environ, PYTHONPATH=os.path.join(self.root, "lib")))
+        out = json.loads(done.stderr.decode("utf-8", "replace").strip().splitlines()[-1])
+        self.assertIsNone(out["before"], out)
+        self.assertIn("installed in place", out["why"])
+        self.assertIn("lib/parts/", out["why"])
+        self.assertEqual([r["runId"] for r in self.store().list_runs()], [out["after"]], "no run is kept as one of the version before")
+        result = self.ran()
+        self.assertEqual((result["ran"]["before"], result["ran"]["result"], result["verdict"]), (None, [], "unknown"))
+
     def test_a_test_is_the_call(self):
         self.start()
         self.edit("app/scale.py", ("gain=1.1", "gain=1.0"))

@@ -16,6 +16,11 @@ readable by its owner only; the next message replaces it.
 The same is kept of two other moments, so that a change can be held against them (``mark``): when
 the person said they had seen what was there (``seen``), and when the extension began to watch
 the folder (``start``). Work that was not committed then is not told again.
+
+A commit can be written again (``--amend``, a rebase) and is then not in the history any more. On
+the same branch that is still the same work, and what was done since is held against the moment as
+before: otherwise a change that was committed in this way would be told to nobody. When the folder
+has gone to another branch, the moment does not count there (``left``).
 """
 
 from __future__ import annotations
@@ -136,7 +141,7 @@ def mark(root, kind, expect=None):
         raise FlowReviewError("too-much", "too much is not committed here to keep how it stands")
     if expect is not None and expect != hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest():
         raise FlowReviewError("moved-on", "the folder has changed since this was looked at")
-    note = dict(state, at=now())
+    note = dict(state, branch=versions.branch_of(root), at=now())
     text = json.dumps(note)
     if len(text) > LARGEST:
         raise FlowReviewError("too-much", "too much is not committed here to keep how it stands")
@@ -149,8 +154,8 @@ def mark(root, kind, expect=None):
 
 def moment(root, kind="auto"):
     """``{"moment", "at", "commit", "files"}`` of a moment that was kept, or None when there is none
-    or the folder has gone to a commit that does not come after it. ``auto``: what the person saw
-    last, else where watching began."""
+    or the folder has gone to another branch, one that does not come after it. ``auto``: what the
+    person saw last, else where watching began."""
     for name in ("seen", "start") if kind == "auto" else (kind,):
         try:
             note = _load(place(root, name))
@@ -159,6 +164,18 @@ def moment(root, kind="auto"):
                 return dict(state, moment=name, at=note.get("at"), **({"said": note["said"]} if name == "asked" else {}))
         except (OSError, ValueError, KeyError, TypeError, AttributeError, FlowReviewError):
             continue
+    return None
+
+
+def left(root):
+    """``{"moment", "at"}`` that ``auto`` would have taken, had the folder not gone to another branch."""
+    for name in ("seen", "start"):
+        try:
+            note = _load(place(root, name))
+        except OSError:
+            continue
+        if note.get("commit"):
+            return {"moment": name, "at": note.get("at")}
     return None
 
 
@@ -182,9 +199,9 @@ def keep(root, event):
     state = _stands(root)
     if state is None:
         return
-    note = dict(state, session=session, turn=os.urandom(12).hex(), said=said, at=now())
+    note = dict(state, branch=versions.branch_of(root), session=session, turn=os.urandom(12).hex(), said=said, at=now())
     if last.get("session") == session and not last.get("told"):
-        note["since"] = last.get("since") or {"commit": last.get("commit"), "files": last.get("files")}
+        note["since"] = last.get("since") or {k: last.get(k) for k in ("commit", "branch", "files")}
         if len(json.dumps(note)) > LARGEST:
             del note["since"]
     text = json.dumps(note)
@@ -209,9 +226,12 @@ def _load(path):
 
 
 def _state(root, note):
-    """``{"commit", "files"}`` as the check takes it, or None when the folder has left that commit."""
+    """``{"commit", "files"}`` as the check takes it, or None when the folder has left that commit
+    for another branch. Git keeps a commit that was written again for some weeks."""
     if not versions.comes_after(root, note["commit"]):
-        return None
+        if not note.get("branch") or note["branch"] != versions.branch_of(root):
+            return None
+        versions.commit_of(root, note["commit"])
     return {"commit": note["commit"], "files": {
         name: dict(then, text=base64.b64decode(then["text"])) if then and "text" in then else then
         for name, then in note["files"].items()}}
@@ -219,7 +239,7 @@ def _state(root, note):
 
 def recall(root, session):
     """The last message of this session: ``{"said", "commit", "files", "since"}``, or None when
-    there is none, or when the folder has gone to a commit that does not come after it."""
+    there is none, or when the folder has gone to another branch, one that does not come after it."""
     note = _load(place(root, "asked"))
     try:
         state = _state(root, note) if note and note["session"] == session else None

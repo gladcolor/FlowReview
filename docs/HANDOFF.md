@@ -41,7 +41,7 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 959 tests (2 skipped), JS 267, acceptance 38 of 38 (Python and acceptance before `src/sweep.js` came; no Python has changed since), the package built and its content checked,
+**Verified on 2026-12-31**, on the code as it is: Python 966 tests (2 skipped), JS 268, acceptance 38 of 38, the package built and its content checked,
 real VS Code 1.151.1 47 of 47 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
@@ -55,13 +55,12 @@ passed under Python 3.12 with pytest, and 3.10 and 3.12 without.
 and output follow what both document; the command was run in cmd, PowerShell
 and Git Bash with an event on its input). A language model of the editor writing the sentences (the call is tested
 against a stand-in). The yes to running on both versions and to
-running by itself, pressed by a person: the run in VS Code sets it. `--beside` on a project that is installed in place without a `src` folder (it is
-refused, `foreign`; no test makes that case). Two folders in one real window (only on the stand-in of the editor), and a
-rebase between two changes (an amended commit and a switch of the branch were tried). Nobody has used any of this with a
+running by itself, pressed by a person: the run in VS Code sets it. Two folders in one real window (only on the stand-in of the editor). Nobody has used any of this with a
 mouse. The owner had this build installed on 2026-12-30 (22:16), and has not said anything about using it yet: **what they find comes before any new feature**.
 On the same evening they said yes to committing and pushing all of this. Every later commit is theirs to ask for again. What was
 repaired in the night to 2026-12-31 (false notices, the endless search for a name, Git asked twice) they had committed, pushed and installed the next morning.
 `src/sweep.js` came after that; they said yes to committing, pushing and installing it the same day.
+The repair of the kept moments (a rebase or `--amend` hid a change, "After every change" below) is later still; they said yes to committing, pushing and installing that too, the same day.
 
 ### The quick check: what holds it together
 
@@ -107,8 +106,11 @@ repaired in the night to 2026-12-31 (false notices, the endless search for a nam
   the last five seconds from the editor in front of the person. An assistant inside the editor that edits the very document
   the person looks at passes for the person: the status bar follows, the page does not open by itself.
 - **What it is compared with** is the moment the person last said *I have seen this*, else the moment
-  the window was opened (`asked.mark`, `asked.moment`, `check-change --from auto`), else the last commit. Such a moment is
-  void when its commit is not in the history of what is checked out. *Seen* is refused when the folder has moved on since the page
+  the window was opened (`asked.mark`, `asked.moment`, `check-change --from auto`), else the last commit. Such a moment counts
+  while its commit is in the history of what is checked out, and also after that on the branch it was kept on: the commit was
+  written again (`--amend`, a rebase, one that has stopped half way too), and what was changed on the way is still new. **Until 2026-12-31 it was void then**, and a wrong
+  change that was committed and rebased was told as "Holds. Nothing changed."; the hook of an assistant was silent for the same reason.
+  On another branch it is void, and `since.left` has it: the text and the page say that only what is not committed is told. *Seen* is refused when the folder has moved on since the page
   was drawn (`stands`, `--expect`).
 - **The editor's word is not the only one** (`src/sweep.js`). Its file watcher misses changes now and then. The Python files of
   the open folders are looked at by time and size, every 20 seconds, when the window gets the focus and after a save, and what
