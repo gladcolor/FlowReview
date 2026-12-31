@@ -657,3 +657,6 @@ One more small thing in the spirit of the rest: `tools/run_tests.py` said PASS w
 
 **What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".
 
+**A mistake of mine in carrying it out**: the commit (`0a6e2ef`) took a stray file with it, `grep.exe.stackdump`, addresses in memory and names of system libraries. It was left by a crash of `grep`, and the crash had been my search for private names, whose silence
+I had told the owner was "clean". The search was made again in another way, over the last five commits, with a line in it that must be found: nothing private. The file was taken out in a commit of its own.
+

@@ -44,3 +44,6 @@ tools/preview-data/local-*.json
 
 # notes that name private projects on this machine
 docs/local/
+
+# what a crashed program of Git Bash leaves behind
+*.stackdump

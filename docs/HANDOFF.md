@@ -73,6 +73,8 @@ After that (night of 2026-12-31): the speed on a large project, files that are o
   import of a file that is gone is named with its line (`import-gone`): to look at, because a library of that name may be meant, and never "holds" while it is there.
   **What still passes in silence:** a change in a folder Git ignores; a submodule whose files changed without a commit in it, when it was clean before. A notebook that still calls a function
   the old way is not told either, only that notebooks are not read when one of them changed.
+- **Before a push, look for private names with something that proves it ran.** On 2026-12-31 `grep -i -F -f names` of Git Bash crashed, printed nothing, and I read that as "clean"; its `grep.exe.stackdump` went into the
+  commit with `git add -A`. The scan was made again in Python, with a line that must be found: nothing private in the last five commits. The file is out again. Look at `git diff --cached --name-only` before a commit.
 - **It has to be quick on a large project, and fetch nothing.** The trial steps the owner was given, rehearsed on a copy of a real project of theirs (650 Python
   files, 9,000 data files not committed): the verdict was right and took 31 s, 17 s with nothing changed, with nothing on the screen meanwhile. Now 9 s and 4 s, and the status bar says
   "Checking the change…" after 0.8 s (`Watch.working`). What it had been: `read(limit)` made room for 64 MB before each small file (6.6 s, twice); every function's reach followed anew (now
