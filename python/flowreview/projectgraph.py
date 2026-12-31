@@ -30,6 +30,10 @@ PROJECT_KEY = ":project"
 MAX_ENTRIES = 16
 
 
+#: Names that say nothing about what an entry does.
+GENERIC_NAMES = ("main", "run", "cli", "start", "app")
+
+
 def is_project(entry):
     return (entry or "").strip() == PROJECT_KEY
 
@@ -120,16 +124,26 @@ def build(root, config=None, limit=MAX_ENTRIES):
             "digest": {"code": sha("group"), "params": "", "impl": ""},
         }
     steps = []
+    # what each file says it is for: a script whose `main` has no docstring usually says it at its top
+    file_doc = {p["file"]: p.get("doc") for p in found.get("parts") or []}
+    names = [item["qualname"] for _, item, _ in parts if item["qualname"]]
     for order, (index, item, snap) in enumerate(parts):
         entry_flow = next(f for f in snap["flows"] if f["id"] == snap["entry"]["flow"])
         label = item["qualname"] or item["file"]
+        shown = label
+        if item["qualname"] and (names.count(item["qualname"]) > 1 or item["qualname"] in GENERIC_NAMES):
+            # a dozen scripts, each with a `main`: the file is what tells them apart
+            shown = "%s · %s" % (os.path.splitext(os.path.basename(item["file"]))[0], item["qualname"])
+        doc = item.get("doc") or ""
+        if not doc and (item["kind"] != "function" or item["qualname"] in GENERIC_NAMES):
+            doc = file_doc.get(item["file"]) or ""  # the file speaks for its `main`, not for any function in it
         step = {
             "id": short_id("n_", "%s/entry(%s)" % (PROJECT_KEY, item["entry"])), "flow": fid,
             "path": "%s/entry(%s)" % (PROJECT_KEY, item["entry"]), "kind": "step",
             "parent": rid, "order": 0, "children": [], "block": rid, "blockOrder": order,
             # said where it is when it does not say what it does: `main` alone tells nothing
-            "label": label, "title": item.get("doc") or ("in " + item["file"]),
-            "titleBasis": "docstring" if item.get("doc") else "location",
+            "label": shown, "title": doc or ("in " + item["file"]),
+            "titleBasis": "docstring" if item.get("doc") else "module docstring" if doc else "location",
             "code": ("def %s%s" % (label, _signature(item))) if item["kind"] == "function" else item["file"],
             "source": [{"file": item["file"], "line": entry_flow["line"], "endLine": entry_flow["endLine"]}],
             "comments": [w["text"] for w in item["why"]],

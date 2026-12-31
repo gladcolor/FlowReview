@@ -44,6 +44,18 @@ def _param_changes(old, new):
     return changes
 
 
+def _import_changes(old, new):
+    a, b = old.get("imports") or {}, new.get("imports") or {}
+    return [{"name": name, "before": a.get(name), "after": b.get(name)}
+            for name in sorted(set(a) | set(b)) if a.get(name) != b.get(name)]
+
+
+def _noted(a, b, key):
+    """Do both sides say ``key`` and differ in it? A graph made before the analyzer noted
+    what names are bound to says nothing about it, which is not a difference."""
+    return key in a and key in b and a[key] != b[key]
+
+
 def diff_snapshots(old, new):
     """Diff ``old`` -> ``new``. Only nodes/edges that differ are listed."""
     # comment-derived groups are an interpretation layer, not implementation
@@ -60,6 +72,8 @@ def diff_snapshots(old, new):
             reasons.append("code")
         if before["digest"].get("params") != node["digest"].get("params"):
             reasons.append("params")
+        if _noted(before["digest"], node["digest"], "imports"):
+            reasons.append("imports")
         if reasons:
             item = {"status": "changed", "reasons": reasons, "before": _brief(before),
                     "after": _brief(node)}
@@ -69,8 +83,11 @@ def diff_snapshots(old, new):
             changes = _param_changes(before, node)
             if changes:
                 item["paramChanges"] = changes
+            if "imports" in reasons:
+                item["importChanges"] = _import_changes(before, node)
             nodes[nid] = item
-        elif before["digest"].get("impl") != node["digest"].get("impl"):
+        elif before["digest"].get("impl") != node["digest"].get("impl") \
+                or _noted(before["digest"], node["digest"], "importsAll"):
             nodes[nid] = {"status": "contains-change", "reasons": ["inner"],
                           "after": _brief(node)}
     for nid, node in old_nodes.items():
@@ -97,7 +114,7 @@ def diff_snapshots(old, new):
     for fid, flow in new_flows.items():
         if fid not in old_flows:
             flows[fid] = {"status": "added", "key": flow["key"]}
-        elif old_flows[fid]["digest"] != flow["digest"]:
+        elif old_flows[fid]["digest"] != flow["digest"] or _noted(old_flows[fid], flow, "imports"):
             flows[fid] = {"status": "changed", "key": flow["key"]}
     for fid, flow in old_flows.items():
         if fid not in new_flows:

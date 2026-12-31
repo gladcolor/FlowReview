@@ -142,15 +142,14 @@ class ModuleInfo:
         self.classes = {}
         self.imports = {}
         self.constants = {}
-        self.comments = {}        # line -> (text, standalone)
+        self._comments = None
         self.star_imports = []
         self._load()
 
     # -- loading -----------------------------------------------------------
     def _load(self):
         try:
-            with open(self.abspath, "rb") as f:
-                data = f.read(MAX_FILE_BYTES + 1)
+            data = self.project.read(self.relpath, MAX_FILE_BYTES + 1)
         except OSError as exc:
             self.error = "cannot read file: %s" % exc
             return
@@ -178,8 +177,17 @@ class ModuleInfo:
         except (ValueError, RecursionError, MemoryError) as exc:
             self.error = "cannot parse file: %s" % exc
             return
-        self._scan_comments()
         self._index()
+
+    @property
+    def comments(self):
+        """``{line: (text, standalone)}``, read when first asked for: most files of a big
+        project are only looked at for their names."""
+        if self._comments is None:
+            self._comments = {}
+            if self.tree is not None:
+                self._scan_comments()
+        return self._comments
 
     def _scan_comments(self):
         try:
@@ -187,11 +195,11 @@ class ModuleInfo:
                 if tok.type == tokenize.COMMENT:
                     line = tok.start[0]
                     standalone = self.lines[line - 1].lstrip().startswith("#")
-                    self.comments[line] = (tok.string, standalone)
+                    self._comments[line] = (tok.string, standalone)
         except (tokenize.TokenError, IndentationError, SyntaxError):
             for i, raw in enumerate(self.lines, 1):
                 if raw.lstrip().startswith("#"):
-                    self.comments[i] = (raw.strip(), True)
+                    self._comments[i] = (raw.strip(), True)
 
     def _index(self):
         pkg = self.package_parts()
@@ -334,6 +342,7 @@ class Project:
         self.root = os.path.abspath(root)
         self._modules = {}
         self._files = None
+        self._beside = {}
         self._search_roots = [""]
         for extra in (extra_roots or []):
             self.add_search_root(extra)
@@ -358,6 +367,12 @@ class Project:
                     break
             self._files = set(found)
         return self._files
+
+    def read(self, relpath, limit):
+        """The bytes of a project file (at most ``limit``). The one place where source is read,
+        so that another version of the project, from Git, can stand in for the folder."""
+        with open(os.path.join(self.root, relpath.replace("/", os.sep)), "rb") as f:
+            return f.read(limit)
 
     def has_file(self, relpath):
         if relpath in self._modules:
@@ -385,24 +400,52 @@ class Project:
     # -- module lookup -----------------------------------------------------
     def find_module(self, dotted_name, importer=None):
         """Project file implementing an absolute dotted module name, or None."""
+        return next(self.find_modules(dotted_name, importer), None)
+
+    def find_modules(self, dotted_name, importer=None):
+        """Every project file that may be that module, in the order they are looked for."""
         if not dotted_name:
-            return None
+            return
         parts = dotted_name.split(".")
         roots = list(self._search_roots)
         if importer is not None:
             # ancestors of the importing file: covers scripts run from their own folder
+            # (and the `src` beside the folder of its tests, in a repository that holds more than one project)
             anc = importer.relpath.split("/")[:-1]
             while anc:
                 cand = "/".join(anc)
-                if cand not in roots:
-                    roots.append(cand)
+                for one in (cand, self._sources(cand)):
+                    if one is not None and one not in roots:
+                        roots.append(one)
                 anc = anc[:-1]
         for root in roots:
             base = "/".join(([root] if root else []) + parts)
             for cand in (base + ".py", base + "/__init__.py"):
                 if self.has_file(cand):
-                    return self.module(cand)
-        return None
+                    yield self.module(cand)
+                    break
+
+    def _sources(self, folder):
+        """``src`` in this folder, where there is one that is not a package itself."""
+        if folder not in self._beside:
+            at = folder + "/src"
+            self._beside[folder] = at if self.has_folder(at) and not self.has_file(at + "/__init__.py") else None
+        return self._beside[folder]
+
+    def has_folder(self, relpath):
+        return os.path.isdir(os.path.join(self.root, relpath.replace("/", os.sep)))
+
+    def at_root(self, relpath):
+        """Whether a file lies directly in a folder that modules are looked for in."""
+        return relpath.rpartition("/")[0] in self._search_roots
+
+    def has_beside(self, folder, name):
+        """Whether ``folder`` holds a file or a folder that could be the module ``name``:
+        source, a compiled extension, a package without ``__init__``."""
+        try:
+            return any(entry.split(".")[0] == name for entry in os.listdir(os.path.join(self.root, folder)))
+        except OSError:
+            return False
 
     def is_namespace_dir(self, dotted_name):
         parts = dotted_name.split(".")
@@ -424,7 +467,8 @@ class Project:
             return Resolution("external", dotted=binding.module)
         if target is None:
             # "from pkg import submodule" where pkg is a namespace dir
-            sub = self.find_module(binding.module + "." + binding.name, importer)
+            # (or "from . import x" in a folder that is itself the project)
+            sub = self.find_module((binding.module + "." if binding.module else "") + binding.name, importer)
             if sub is not None:
                 return Resolution("module", module=sub)
             return Resolution("external", dotted="%s.%s" % (binding.module, binding.name))

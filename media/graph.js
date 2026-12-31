@@ -49,6 +49,7 @@
     feed: 10, // below a row: where the steps that are not last in it reach the line
     tap: 12, // above a row: where the line reaches the steps that are not last in it
     railIn: 120, // the line comes back in after wide rows only if that brings it at least this much nearer
+    railStep: 140, // going out, it takes along the rows ahead that need no more than this much further
     corner: 7, // radius of a turn
   };
   const BUS = '~bus'; // what a hop along the line of a container is known by
@@ -113,8 +114,9 @@
     if (sub) h += G.subH;
     if (foot) h += G.footH;
     // label, padding, the two controls that appear on hover, the expand control, room for a mark or two
-    let w = units(n.label) * 7 + 15 + 22 + 22 + (v.canToggle ? 22 : 0) + 22;
-    if (sub) w = Math.max(w, Math.min(G.subMax, units(n.title || '00 steps') * 6.2 + 20));
+    // (read as behaviour, a step's words come first and are set in the text face, its code under them)
+    let w = (v.swap ? units(n.title) * 6.3 : units(n.label) * 7) + 15 + 22 + 22 + (v.canToggle ? 22 : 0) + 22;
+    if (sub) w = Math.max(w, Math.min(G.subMax, units(v.swap ? n.label : n.title || '00 steps') * (v.swap ? 6.7 : 6.2) + 20));
     if (foot) w = Math.max(w, Math.min(G.subMax, footerUnits(n) * 6.5 + 22));
     if (takes(v)) {
       // a stage shown on its own: nothing around it says what it takes in, so its card does
@@ -136,13 +138,26 @@
     return v.g || (v.g = { internal: [], ins: [], outs: [] });
   }
 
-  function index(viewRoot, moved) {
+  /**
+   * Read as behaviour: does this card put what the step does first, and its
+   * code under it? A step whose label is code (a statement, a condition) and
+   * that has words for what it does: yes. A call is known by the name of
+   * what it calls and a stage by its own name: they stay as they are.
+   */
+  function says(v) {
+    const n = v.node;
+    if (!n || !n.title || v.kind === 'flowbox' || v.kind === 'callref' || v.kind === 'arm' || n.kind === 'group' || n.kind === 'entry') return false;
+    return !/^[A-Za-z_][\w.]*$/.test(n.label || '');
+  }
+
+  function index(viewRoot, moved, read) {
     let seq = 0;
     (function walk(v, parent, depth) {
       v.parentV = parent;
       v.depth = depth;
       v.seq = seq++;
       v.g = null;
+      v.swap = read === 'behavior' && says(v);
       v.moved = !!(moved && parent && moved.has(v.key)); // network view: put somewhere else by the reader
       if (v.open) for (const c of v.children) walk(c, v, depth + 1);
     })(viewRoot, null, 0);
@@ -373,7 +388,9 @@
     const onto = (h) => {
       h.rail = true;
       h.key = BUS;
-      if (!h.t || !h.own || h.link.free) return;
+      // (an edge of a card the reader dragged away is drawn as a curve, but the room for its name
+      // stays: the place a card came from counts as still taken, so that nothing else moves)
+      if (!h.t || !h.own) return;
       let tp = g.taps.get(h.t.key);
       if (!tp) g.taps.set(h.t.key, (tp = { vars: [], w: 0 }));
       for (const name of h.link.vars) if (tp.vars.indexOf(name) < 0) tp.vars.push(name);
@@ -452,7 +469,13 @@
     const xs = [];
     let x = -Infinity;
     for (let i = 0; i < need.length; i++) {
-      x = x - ahead[i] > G.railIn ? ahead[i] : Math.max(x, need[i]);
+      if (x - ahead[i] > G.railIn) x = ahead[i];
+      else if (need[i] > x) {
+        // going out: rows just ahead that need a little more come along, instead of a step at each
+        let to = need[i];
+        for (let k = i + 1; k < need.length && need[k] - to <= G.railStep; k++) to = Math.max(to, need[k]);
+        x = to;
+      }
       xs.push(x);
     }
     return xs;
@@ -1273,7 +1296,7 @@
     const free = !!(opts && opts.free && FR.netMeasure);
     const bus = !!(opts && opts.bus);
     const moved = free && opts.moved && opts.moved.size ? opts.moved : null;
-    index(viewRoot, moved);
+    index(viewRoot, moved, opts && opts.read);
     const links = dataLinks(view, model, opts && opts.exact ? opts.exact : null);
     controlLinks(view, links);
     register(links, bus);
@@ -1303,6 +1326,7 @@
   }
 
   FR.graphMetrics = G;
+  FR.says = says;
   FR.edgeLabel = label;
   FR.takes = takes;
   FR.textUnits = units;

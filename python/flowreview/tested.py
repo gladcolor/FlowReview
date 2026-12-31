@@ -1,0 +1,182 @@
+"""What the tests of the project showed of a change: which of them passed on this code, and
+which of the changed steps they executed.
+
+``run`` EXECUTES the project's tests (and what is kept on the changed functions) and is only
+ever started by a person or on their word: ``flowreview_record.py --changed``. ``read`` is what
+the quick check asks: the last result, if it is about the code as it is.
+
+A line that ran is not a line that was judged: a test can call a function and look at nothing.
+So a result says "ran", and what the tests themselves check is looked at apart
+(``changecheck.py``: a test that checks less, or checks nothing).
+"""
+
+from __future__ import annotations
+
+import dis
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from datetime import datetime, timezone
+
+from . import versions
+from .model import FlowReviewError
+
+FILE = "tested.json"
+NAMES = 5000         # names of tests that passed which are kept
+
+
+def code_of(project):
+    """One digest over every Python file of the project: any edit makes a result an old one."""
+    whole = hashlib.sha256()
+    for rel in sorted(project.files()):
+        try:
+            data = project.read(rel, 1 << 26)
+        except OSError:
+            data = b"?"
+        whole.update(rel.encode("utf-8", "surrogatepass") + b"\0" + hashlib.sha256(data).digest())
+    return whole.hexdigest()
+
+
+def read(store, project):
+    """The last result with ``state``: ``current`` or ``stale``. None when there is none."""
+    try:
+        found = store.read_json(store.path("cache", FILE))
+    except FlowReviewError:
+        return None
+    if not isinstance(found, dict) or not isinstance(found.get("tests"), dict) or not isinstance(found.get("lines"), dict):
+        return None
+    current = not found.get("moved") and found.get("code") == code_of(project)
+    return dict(found, state="current" if current else "stale")
+
+
+def names(name, key):
+    """Whether ``key`` (`folder/test_a.py::Case.test_b`) is the test its runner calls ``name``."""
+    rel, _, qual = key.partition("::")
+    file, found, rest = name.partition("::")
+    if found:                                    # pytest, seen from its own root
+        return rest.replace("::", ".") == qual and (("/" + file).endswith("/" + rel) or ("/" + rel).endswith("/" + file))
+    return name.endswith("." + qual) and name[:-len(qual) - 1].rpartition(".")[2] == rel.rpartition("/")[2][:-3]
+
+
+def executable(source, filename="<source>"):
+    """The lines of a file that can run at all: a ``global`` or a bare type note never does."""
+    out = set()
+    try:
+        queue = [compile(source, filename, "exec", dont_inherit=True)]
+    except (SyntaxError, ValueError):
+        return out
+    while queue:
+        code = queue.pop()
+        out.update(line for _, line in dis.findlinestarts(code) if line)
+        queue.extend(c for c in code.co_consts if hasattr(c, "co_code"))
+    return out
+
+
+def files_of(result, project, scope):
+    """The test files to run: those that reach the change and those that changed, or all."""
+    from .changecheck import is_test
+    if scope == "none":
+        return []
+    named = lambda rel: rel.rpartition("/")[2].startswith("test") or rel.endswith("_test.py")
+    if scope == "all":
+        return sorted(rel for rel in project.files() if is_test(rel) and named(rel))
+    found = {t["file"] for t in result["impact"]["tests"]}
+    found.update(f["file"] for f in result["functions"] if f["test"] and f["change"] != "removed" and named(f["file"]))
+    return sorted(rel for rel in found if project.has_file(rel))
+
+
+def _tests(root, files, watch, python, apart=None):
+    """Run the test files once, in a program of their own."""
+    folder = tempfile.mkdtemp(prefix="flowreview-tests-")
+    spec, answer = os.path.join(folder, "spec.json"), os.path.join(folder, "answer.json")
+    try:
+        with open(spec, "w", encoding="utf-8") as f:
+            json.dump({"root": root, "out": answer, "files": files, "watch": watch, "apart": apart}, f)
+        code = subprocess.call([python or sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "testrun.py"), spec],
+                               cwd=root, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        try:
+            with open(answer, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            raise FlowReviewError("tests-broken", "the tests ended the program that ran them (exit %s): nothing is known of them" % code)
+    finally:
+        for name in (spec, answer):
+            if os.path.isfile(name):
+                os.remove(name)
+        os.rmdir(folder)
+
+
+def _before(root, since, files, found, python, say):
+    """Whether what fails now failed before the change: ``passed``, ``same`` (with the same words),
+    ``other`` (it failed there too, in another way: files that are not in Git may be what it
+    misses) or ``unknown``, for each failing test. The old version is laid out in the temporary folder."""
+    failing = found["tests"]["failing"]
+    known = dict.fromkeys(failing, "unknown")
+    if found["runner"] == "pytest":              # `folder/test_a.py::test_b`, seen from pytest's own root
+        files = [rel for rel in files if any(("/" + name.partition("::")[0]).endswith("/" + rel) or
+                                            ("/" + rel).endswith("/" + name.partition("::")[0]) for name in failing)]
+    folder = os.path.realpath(tempfile.mkdtemp(prefix="flowreview-before-"))
+    try:
+        versions.lay_out(root, versions.commit_of(root, since), folder)
+        files = [rel for rel in files if os.path.isfile(os.path.join(folder, rel.replace("/", os.sep)))]
+        if not files:
+            return known
+        say("\nThe same tests on the version before the change, in a copy in the temporary folder: did they fail there too?")
+        old = _tests(folder, files, [], python, apart=root)
+        if old["foreign"]:           # installed in place: the copy was tested on the code of the project itself
+            return known
+        for name in failing:
+            if old["tests"]["of"].get(name) == "passed":
+                known[name] = "passed"
+            elif name in old["tests"]["why"]:
+                known[name] = "same" if old["tests"]["why"][name] == found["tests"]["why"].get(name) else "other"
+    except (OSError, tarfile.TarError, FlowReviewError):
+        pass
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    return known
+
+
+def run(root, store, since="HEAD", scope="reach", python=None, say=print):
+    """Run what speaks for the change and keep the result. Returns it, or None without tests."""
+    from .changecheck import check
+    from .project import Project
+    result = check(root, since, store=store)
+    recorder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "flowreview_record.py")
+    for item in result["impact"]["kept"]:
+        if item["state"] in ("stale", "not-run"):
+            say("\nThe kept %s “%s”:" % (item["kind"], item["title"]))
+            subprocess.call([python or sys.executable, recorder, "--root", root, "--store", store.dir]
+                            + item["run"].split(" ", 1), cwd=root)
+    project = Project(root)
+    files = files_of(result, project, scope)
+    if not files:
+        return None
+    before = code_of(project)
+    # where a trace function is needed it is kept to what changed: it costs time
+    cheap = sys.version_info >= (3, 12)
+    watch = sorted(project.files()) if cheap else sorted(
+        f["path"] for f in result["files"] if f["path"].endswith(".py") and f["status"] != "removed")
+    say("\nRunning %d test file%s in %s" % (len(files), "" if len(files) == 1 else "s", project.root))
+    found = _tests(project.root, files, watch, python)
+    if found["tests"]["failing"]:
+        found["tests"]["before"] = _before(project.root, since, files, found, python, say)
+    passing = {}                                 # name without its parameters -> how often it passed
+    for name, came in found["tests"]["of"].items():
+        name = name.partition("[")[0]
+        if came == "passed" and (name in passing or len(passing) < NAMES):
+            passing[name] = passing.get(name, 0) + 1
+    found["tests"]["passing"] = passing
+    for name in ("of", "why"):
+        found["tests"].pop(name)
+    found.pop("foreign")
+    found.update(schema="flowreview.tested/1", at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                 scope=scope, files=files, watched=watch, code=before, moved=code_of(Project(root)) != before)
+    store.ensure()
+    store.write_json(store.path("cache", FILE), found, compact=True)
+    return found

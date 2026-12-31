@@ -236,9 +236,10 @@ class QueryTests(ReviewCase):
         self.store().confirm_baseline("m.py::run", None, "human:ana")
         self.add()
         b = self.cli("bundle")["bundle"]
-        self.assertEqual(sorted(b), ["codeVersionLabel", "diff", "discussions", "entry",
+        self.assertEqual(sorted(b), ["checks", "codeVersionLabel", "diff", "discussions", "entry",
                                      "experiments", "graphVersion", "isBaseline", "isCurrent",
-                                     "reviews", "runs", "snapshot", "versions"])
+                                     "requests", "reviews", "rules", "runs", "scenarios", "snapshot", "versions"])
+        self.assertEqual(b["rules"], [])
         self.assertTrue(b["isCurrent"] and b["isBaseline"])
         self.assertTrue(b["diff"]["summary"]["identical"])
         old = self.cli("bundle", "--version", self.g)["bundle"]

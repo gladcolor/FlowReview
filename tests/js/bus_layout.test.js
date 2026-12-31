@@ -190,7 +190,9 @@ test('bundled: the line steps out for a wide row and comes back in only when it 
   // out for the wide second row, back in for the rest, which is much narrower
   assert.deepEqual(railXs(v(0, 4), [100, 500, 120, 110, 100], none), [100 + room, 500 + room, 120 + room, 120 + room, 120 + room]);
   // rows of nearly one width: one straight line, not a step at every card
-  assert.deepEqual(railXs(v(0, 4), [300, 280, 310, 260, 290], none), [300 + room, 300 + room, 310 + room, 310 + room, 310 + room]);
+  assert.deepEqual(railXs(v(0, 4), [300, 280, 310, 260, 290], none), [310 + room, 310 + room, 310 + room, 310 + room, 310 + room]);
+  // a little wider row by row: one step for all of it; a much wider row gets a step of its own
+  assert.deepEqual(railXs(v(0, 4), [200, 260, 330, 700, 705], none), [330 + room, 330 + room, 330 + room, 705 + room, 705 + room]);
   // only the rows it runs beside count
   assert.deepEqual(railXs(v(2, 3), [900, 900, 120, 110, 900], none), [120 + room, 120 + room]);
   // room for the names of what the last step of a row takes from it

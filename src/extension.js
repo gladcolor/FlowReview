@@ -18,7 +18,10 @@ const py = require('./python');
 const refs = require('./refs');
 const { FlowPanel } = require('./panel');
 const { OverviewPanel } = require('./overview');
+const { CheckPanel, copyHook } = require('./check');
+const { Watch } = require('./watch');
 const assistant = require('./assistant');
+const record = require('./record');
 const { EntriesTree } = require('./tree');
 
 class Host {
@@ -388,6 +391,7 @@ function activate(context) {
   const host = new Host(context);
   context.subscriptions.push(host.output);
   host.tree = new EntriesTree(host, listEntries);
+  host.watch = new Watch(host);
   context.subscriptions.push(vscode.window.registerTreeDataProvider('flowReview.entries', host.tree));
 
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
@@ -411,6 +415,12 @@ function activate(context) {
     if (panel) panel.importRun();
     else vscode.window.showInformationMessage('Open a flow first, then import the run record into it.');
   });
+  reg('flowReview.recordRun', () => {
+    const panel = FlowPanel.active() || FlowPanel.any();
+    if (panel) return panel.recordRun().catch((e) => host.showError(e, 'Flow Review'));
+    vscode.window.showInformationMessage('Open the flow of the function or script you want to run, then record a run of it.');
+    return null;
+  });
   reg('flowReview.exportJson', () => {
     const panel = FlowPanel.active();
     if (panel) panel.exportJson();
@@ -419,6 +429,19 @@ function activate(context) {
   reg('flowReview.openReference', (token) => openReference(host, typeof token === 'string' ? token : undefined));
   reg('flowReview.copyAiInstructions', () => copyAiInstructions(host));
   reg('flowReview.showStatus', () => showStatus(host));
+  // what a change did, found by rules: the place to look first after an assistant has worked
+  reg('flowReview.checkChange', async (rootArg) => {
+    const roots = await host.roots();
+    const editor = vscode.window.activeTextEditor;
+    const here = editor && editor.document.uri.scheme === 'file' ? host.rootFor(editor.document.uri) : null;
+    const root = typeof rootArg === 'string' ? rootArg : roots.includes(here) ? here : roots[0];
+    if (!root) {
+      vscode.window.showInformationMessage('Open the project folder first.');
+      return null;
+    }
+    return CheckPanel.open(host, root).catch((e) => host.showError(e, 'Could not check the change'));
+  });
+  reg('flowReview.copyCheckHook', () => copyHook(host).catch((e) => host.showError(e, 'Flow Review')));
   // the project at a glance, found by scanning it: the place to start from
   reg('flowReview.overview', async (rootArg) => {
     const roots = await host.roots();
@@ -526,14 +549,16 @@ function activate(context) {
   let timer = null;
   const pending = new Set();
   const schedule = (uri) => {
-    if (!host.config().get('refreshOnSave', true) || !FlowPanel.count()) return;
     if (uri.fsPath.split(path.sep).includes('.flowreview')) return;
+    host.watch.changed(uri);
+    if (!host.config().get('refreshOnSave', true) || !(FlowPanel.count() + CheckPanel.count())) return;
     pending.add(uri.fsPath);
     clearTimeout(timer);
     timer = setTimeout(() => {
       const files = Array.from(pending);
       pending.clear();
       FlowPanel.sourceChanged(files);
+      CheckPanel.sourceChanged(files);
     }, 700);
   };
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.py');
@@ -541,12 +566,18 @@ function activate(context) {
   watcher.onDidCreate(schedule);
   watcher.onDidDelete(schedule);
   context.subscriptions.push(watcher);
+  host.watch.begin().catch((e) => host.log('not watching: ' + e.message));
   // Stages regrouped from outside the canvas (an assistant using the command line) show up by themselves.
-  let stageTimer = null;
+  const stageTimers = new Map();
   const stagesChanged = (uri) => {
     if (!FlowPanel.count()) return;
-    clearTimeout(stageTimer);
-    stageTimer = setTimeout(() => FlowPanel.stagesChanged(uri.fsPath), 500);
+    // A write in a second store must not cancel the first store's refresh.
+    const dir = path.dirname(uri.fsPath);
+    clearTimeout(stageTimers.get(dir));
+    stageTimers.set(dir, setTimeout(() => {
+      stageTimers.delete(dir);
+      FlowPanel.stagesChanged(uri.fsPath);
+    }, 500));
   };
   // notes on the project overview written from a terminal (an assistant) show up the same way
   let noteTimer = null;
@@ -558,6 +589,62 @@ function activate(context) {
   noteWatcher.onDidChange(notesChanged);
   noteWatcher.onDidCreate(notesChanged);
   context.subscriptions.push(noteWatcher);
+  // what an assistant reports on a change request, or any record it leaves, shows up on the canvas by itself
+  let reviewTimer = null;
+  const reviewsChanged = (uri) => {
+    if (!FlowPanel.count()) return;
+    clearTimeout(reviewTimer);
+    reviewTimer = setTimeout(() => FlowPanel.reviewsChanged(uri.fsPath), 600);
+  };
+  // the project page lists the changes that are asked for: it follows the records too
+  const reviewsForPage = (uri) => {
+    reviewsChanged(uri);
+    notesChanged(uri);
+  };
+  const reviewWatcher = vscode.workspace.createFileSystemWatcher('**/reviews.jsonl');
+  reviewWatcher.onDidChange(reviewsForPage);
+  reviewWatcher.onDidCreate(reviewsForPage);
+  context.subscriptions.push(reviewWatcher);
+  // a recorded run that has ended is in the store: the canvas shows it
+  let runTimer = null;
+  const runWatcher = vscode.workspace.createFileSystemWatcher('**/runs/*.json');
+  const runsChanged = (uri) => {
+    if (!FlowPanel.count()) return;
+    clearTimeout(runTimer);
+    runTimer = setTimeout(() => FlowPanel.runsChanged(uri.fsPath), 700);
+  };
+  runWatcher.onDidCreate(runsChanged);
+  runWatcher.onDidChange(runsChanged);
+  context.subscriptions.push(runWatcher);
+  // the quick check reads the kept runs too: one of them can have executed what changed
+  let checkTimer = null;
+  const runsForCheck = (uri) => {
+    if (!CheckPanel.count()) return;
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => CheckPanel.runsChanged(uri.fsPath), 700);
+  };
+  runWatcher.onDidCreate(runsForCheck);
+  runWatcher.onDidChange(runsForCheck);
+  // a check that was run again in a terminal has its result in the store
+  const checkWatcher = vscode.workspace.createFileSystemWatcher('**/checks.json');
+  checkWatcher.onDidChange(stagesChanged);
+  checkWatcher.onDidCreate(stagesChanged);
+  context.subscriptions.push(checkWatcher);
+  // and so has a rule
+  const ruleWatcher = vscode.workspace.createFileSystemWatcher('**/rules.json');
+  ruleWatcher.onDidChange(stagesChanged);
+  ruleWatcher.onDidCreate(stagesChanged);
+  context.subscriptions.push(ruleWatcher);
+  // and a scenario: kept or removed from a terminal, or run there, it is in the store
+  const scenarioWatcher = vscode.workspace.createFileSystemWatcher('**/scenarios.json');
+  scenarioWatcher.onDidChange(stagesChanged);
+  scenarioWatcher.onDidCreate(stagesChanged);
+  scenarioWatcher.onDidDelete(stagesChanged);
+  context.subscriptions.push(scenarioWatcher);
+  const captionWatcher = vscode.workspace.createFileSystemWatcher('**/captions.json');
+  captionWatcher.onDidChange(stagesChanged);
+  captionWatcher.onDidCreate(stagesChanged);
+  context.subscriptions.push(captionWatcher);
   const stageWatcher = vscode.workspace.createFileSystemWatcher('**/stages.json');
   stageWatcher.onDidChange(stagesChanged);
   stageWatcher.onDidCreate(stagesChanged);
@@ -567,7 +654,10 @@ function activate(context) {
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('flowReview.pythonPath') || e.affectsConfiguration('python.defaultInterpreterPath')) host.resetPython();
       if (e.affectsConfiguration('flowReview.userName')) host._userName = null;
-      if (e.affectsConfiguration('flowReview.language')) FlowPanel.reloadAll();
+      if (e.affectsConfiguration('flowReview.language')) {
+        FlowPanel.reloadAll();
+        CheckPanel.reloadAll();
+      }
     })
   );
   context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => host.tree.refresh()));
@@ -575,7 +665,10 @@ function activate(context) {
     host,
     FlowPanel,
     OverviewPanel,
+    CheckPanel,
     assistant,
+    record,
+    watch: host.watch,
     openReference: (token) => openReference(host, token),
     // the registered providers, so tests can call them the way VS Code does
     links: { document: linkProvider, terminal: terminalLinks, uri: uriHandler },
@@ -607,6 +700,8 @@ async function selfTest(context, host) {
   if (!fs.existsSync(script) || !cfg || typeof cfg.out !== 'string') return;
   process.env.FLOWREVIEW_TEST_OUT = cfg.out;
   process.env.FLOWREVIEW_TEST_RUNS = cfg.runs || '';
+  process.env.FLOWREVIEW_TEST_ASSISTANT = cfg.assistant || '';
+  process.env.FLOWREVIEW_TEST_REVIEWER = cfg.reviewer || '';
   const phaseFile = cfg.out + '.phase';
   let phase = 1;
   try {

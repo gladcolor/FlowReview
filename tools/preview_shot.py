@@ -23,6 +23,9 @@ import threading
 from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from tidy import remove_tree          # noqa: E402  (a scratch folder that is really gone)
 SHOTS = os.path.join(ROOT, "docs", "screenshots")
 
 BROWSERS = [
@@ -40,6 +43,41 @@ DEFAULT = [
     ("data=demo&level=2", "preview-dataflow-bundled-demo-level2.png", 1500, 1500),
     ("data=demo", "preview-dataflow-bundled-demo.png", 1400, 1000),
     ("data=demo&select=impute_missing", "preview-dataflow-bundled-demo-selected.png", 1400, 1000),
+    # the change loop on the demo: a request that was handed on, came back changed and was seen in a run
+    ("data=demo-loop&select=column_median&level=2", "preview-change-loop.png", 1500, 1300),
+    # the same request with "Show on the graph": the step it changed, framed where it is
+    ("data=demo-loop&level=2&select=column_median&changes=1", "preview-change-marks.png", 1500, 900),
+    # and what the change did to the values: the steps that recorded something else in a run after it
+    ("data=demo-loop&level=2&select=column_median&effect=1", "preview-change-effect.png", 1500, 1250),
+    ("data=demo-three&level=2&select=for column in columns&effect=1", "preview-change-three.png", 1500, 1400),
+    # a rule: what a person said must hold between two calls, failing on the version that lets the test rows in
+    # (set beside the comparison of its two runs), and seen from the top, where the closed card says something inside does not hold
+    ("data=demo-rule&level=2&select=column_median&compare=1&tab=step", "preview-rule.png", 1500, 1300),
+    ("data=demo-rule&tab=overview", "preview-rule-overview.png", 1400, 1000),
+    # ways to run the flow that were kept: one run again on this code, one not since the change;
+    # and the form that keeps a run, with the step selected on the graph offered as what it must reach
+    ("data=demo-scenario&level=2&tab=runs&run=r_demo_scenario", "preview-scenario.png", 1500, 1300),
+    ("data=demo-scenario&level=2&tab=runs&run=r_demo_v1&select=column_median&keep=r_demo_v1", "preview-scenario-keep.png", 1500, 1300),
+    ("data=demo-step&level=2&tab=runs&run=r_demo_step", "preview-scenario-step.png", 1500, 1300),
+    ("data=demo-plan-scenarios&level=2&select=column_median&tab=step", "preview-plan-scenarios.png", 1500, 1400),
+    ("data=demo-plan-scenario-question&level=2&select=column_median&tab=step", "preview-plan-scenario-question.png", 1500, 1300),
+    ("data=demo-plan-scenario-question&level=2&tab=runs&run=r_plan_after", "preview-plan-scenario-row.png", 1500, 1300),
+    ("data=demo-plan-scenario-settled&level=2&select=column_median&tab=step", "preview-plan-scenario-settled.png", 1500, 1300),
+    # what will settle a request, said when it was asked: open after the change, while the run that was
+    # asked for is not there (preview-change-loop.png is the same request with all of it there); and in Chinese
+    ("data=demo-plan&level=2&select=column_median", "preview-plan-open.png", 1500, 1300),
+    ("data=demo-loop&level=2&select=column_median&lang=zh&theme=light", "preview-plan-settled-zh.png", 1500, 1300),
+    # read as behaviour, with an assistant's captions; and the same steps read as code
+    ("data=demo-loop&level=2", "preview-read-behavior.png", 1400, 1300),
+    ("data=demo-loop&level=2&read=code", "preview-read-code.png", 1400, 1300),
+    # the project page with the work that is asked for
+    ("page=overview&data=demo-loop", "preview-overview-work.png", 1300, 1000),
+    ("page=check&data=demo&asked=1", "preview-check.png", 1100, 1640),
+    # what a changed function does now, with one step followed, between what a run gave before the change and after it
+    ("page=check&data=flow&pick=impute_missing:3", "preview-check-flow.png", 1100, 1800),
+    # what a real assistant did to the demo, and what that did to its result
+    ("page=check&data=live", "preview-check-live.png", 1100, 1840),
+    ("page=check&data=image&at=flows", "../../media/walkthrough/check.png", 1100, 1330),
     ("data=plumb&flow=all", "plumb/preview-dataflow-all.png", 1500, 1000),
     ("data=plumb", "plumb/preview-dataflow-bundled.png", 1500, 1000),
     ("data=plumb&select=Load the capture and prepare", "plumb/preview-dataflow-bundled-selected.png", 1500, 1000),
@@ -74,7 +112,9 @@ def serve():
 
 def shoot(exe, port, query, out, width, height, profile):
     query = "&".join(k + "=" + quote(v, safe="") for k, v in (part.split("=", 1) for part in query.split("&") if "=" in part))
-    url = "http://127.0.0.1:%d/tools/preview.html?%s&fresh=1" % (port, query)
+    # page=overview asks for the project page instead of the canvas, page=check for the quick check
+    page = "overview.html" if "page=overview" in query else "check.html" if "page=check" in query else "preview.html"
+    url = "http://127.0.0.1:%d/tools/%s?%s&fresh=1" % (port, page, query)
     if os.path.exists(out):
         os.remove(out)
     cmd = [
@@ -108,7 +148,7 @@ def main(argv):
             failed += 0 if ok else 1
     finally:
         server.shutdown()
-        shutil.rmtree(profile, ignore_errors=True)
+        remove_tree(profile)
     return 1 if failed else 0
 
 

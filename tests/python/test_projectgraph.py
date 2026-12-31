@@ -29,7 +29,8 @@ class ProjectGraph(ProjectCase):
         self.assertIn("project", root["flags"])
         self.assertTrue(root["title"].startswith("A toy pipeline that loads rows"))
         kids = [nodes[k] for k in root["children"]]
-        self.assertEqual([k["label"] for k in kids], ["main", "boom.py", "orphan"])
+        # `main` says nothing: the file it is in tells it from the `main` of another script
+        self.assertEqual([k["label"] for k in kids], ["cli · main", "boom.py", "orphan"])
         main = kids[0]
         self.assertEqual(main["kind"], "step")
         self.assertIn("entry-point", main["flags"])
@@ -63,7 +64,7 @@ class ProjectGraph(ProjectCase):
         self.assertEqual(out["entry"], KEY)
         self.assertEqual(out["stats"]["entries"], 3)
         tree = self.cli("graph", "--outline", "--entry", KEY)["tree"]
-        self.assertEqual([c["label"] for c in tree["children"]], ["main", "boom.py", "orphan"])
+        self.assertEqual([c["label"] for c in tree["children"]], ["cli · main", "boom.py", "orphan"])
         bundle = self.cli("bundle", "--entry", KEY)["bundle"]
         self.assertEqual(bundle["snapshot"]["entry"]["kind"], "project")
         self.assertEqual(bundle["entry"]["key"], KEY)
@@ -120,7 +121,7 @@ class ProjectGraph(ProjectCase):
         self.assertEqual((last["kind"], last["basis"]), ("group", "scan"))
         self.assertIn("minor", last["flags"])
         self.assertEqual(sorted(nodes[k]["label"] for k in last["children"]), ["orphan", "spare_one", "spare_two"])
-        self.assertEqual([nodes[k]["label"] for k in root["children"][:-1]], ["main", "boom.py"])
+        self.assertEqual([nodes[k]["label"] for k in root["children"][:-1]], ["cli · main", "boom.py"])
 
 
 if __name__ == "__main__":

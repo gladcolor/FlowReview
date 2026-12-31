@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!--
+  The quick check of a change without VS Code.
+
+    python -m http.server 8765          (from the repository root)
+    http://localhost:8765/tools/check.html?data=demo
+    add &said=1 to open the report, &asked=1 for the task, &theme=light for the light theme, &lang=zh for Chinese,
+    &pick=<function>:<row> to follow a step (or an argument, by its name),
+    &at=<id of a section> (wrong, gave, steers, flows, look, unseen) to leave out what stands above it (for a picture),
+    &error=git-missing for a folder without Git
+
+  It loads the same media/ files the extension ships and stands in for the
+  extension host with an answer of `check-change` kept in tools/preview-data/
+  (regenerate with `python tools/make_preview_data.py`).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Review check preview</title>
+<script>
+  window.FR_STAMP = Date.now();
+  document.write('<link rel="stylesheet" href="../media/style.css?v=' + window.FR_STAMP + '">');
+</script>
+<style>
+  html.vscode-light {
+    --vscode-editor-background: #ffffff; --vscode-editor-foreground: #1f1f1f;
+    --vscode-descriptionForeground: #616161; --vscode-editorWidget-background: #f3f3f3;
+    --vscode-sideBar-background: #f8f8f8; --vscode-editorWidget-border: #c8c8c8;
+    --vscode-panel-border: #e0e0e0; --vscode-input-background: #ffffff;
+    --vscode-input-foreground: #1f1f1f; --vscode-input-border: #cecece;
+    --vscode-button-secondaryBackground: #e5e5e5; --vscode-button-secondaryForeground: #1f1f1f;
+    --vscode-textLink-foreground: #005fb8; --vscode-textCodeBlock-background: #eeeeee;
+    --vscode-focusBorder: #005fb8; --vscode-button-background: #005fb8;
+  }
+</style>
+</head>
+<body class="vscode-dark overview-page check-page">
+<div id="app"></div>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme') === 'light') {
+    document.documentElement.className = 'vscode-light';
+    document.body.className = 'vscode-light overview-page check-page';
+  }
+  const name = (params.get('data') || 'demo').replace(/[^a-z0-9_-]/gi, '');
+  let data = null;
+  const log = [];
+  window.FR_PREVIEW_LOG = log;
+  const send = (msg) => window.postMessage(msg, '*');
+  const settings = () => Object.assign({}, data.settings, params.get('lang') ? { language: params.get('lang') } : {});
+  const show = () => {
+    if (params.get('error')) return send({ type: 'error', code: params.get('error'), message: 'the folder is not in a Git repository', settings: settings() });
+    const pick = (params.get('pick') || '').split(':');   // &pick=<function>:<row>
+    if (pick[1]) for (const f of data.result.flows || []) if (f.key.split('::')[1] === pick[0]) window.FR.check.state.flows[f.key] = { pick: /^\d+$/.test(pick[1]) ? { step: Number(pick[1]) } : { from: 'in:' + pick[1], name: pick[1] } };
+    send({ type: 'check', data: data.result, asked: data.asked || '', said: data.report || '', against: data.against || [], compared: {}, settings: settings() });
+    if (params.get('at')) setTimeout(() => { const el = document.getElementById(params.get('at')); for (let s = el && el.previousElementSibling; s; s = s.previousElementSibling) s.style.display = 'none'; }, 100);
+  };
+  window.acquireVsCodeApi = function () {
+    return {
+      getState() { return null; },
+      setState() {},
+      postMessage(msg) {
+        log.push(msg);
+        if (msg.type === 'ready' || msg.type === 'again') {
+          fetch('preview-data/check-' + name + '.json?v=' + Date.now()).then((r) => r.json()).then((d) => {
+            data = d;
+            for (const paper of ['asked', 'said']) if (params.get(paper)) window.FR.check.state.open[paper] = true;
+            show();
+          }).catch((e) => { document.getElementById('app').textContent = 'Could not load preview-data/check-' + name + '.json. Run: python tools/make_preview_data.py (' + e + ')'; });
+        } else if (msg.type === 'openFlow' && data.canvas && data.canvas.entry === msg.entry) {
+          location.href = 'preview.html?data=' + data.canvas.data;
+        } else if (msg.type !== 'probeResult') {
+          document.title = 'would ask the extension: ' + JSON.stringify(msg).slice(0, 120);
+        }
+      },
+    };
+  };
+  for (const file of ['i18n', 'checkflow', 'check']) document.write('<script src="../media/' + file + '.js?v=' + window.FR_STAMP + '"><\/script>');
+})();
+</script>
+</body>
+</html>

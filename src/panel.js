@@ -6,11 +6,25 @@ const vscode = require('vscode');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const assistant = require('./assistant');
+const record = require('./record');
 
 const SCRIPTS = ['i18n.js', 'layout.js', 'view.js', 'values.js', 'graph.js', 'net.js', 'canvas.js', 'details.js', 'dock.js', 'main.js'];
 
 function nonce() {
   return crypto.randomBytes(16).toString('base64').replace(/[^A-Za-z0-9]/g, '');
+}
+
+// The id of a scenario as the store makes it (scenarios.py). A message from the canvas is
+// acted on only with such an id: it becomes a word on a command line, typed into a terminal,
+// and an id of any other form is one the store did not make.
+const SCENARIO_ID = /^sc_[0-9a-f]{10}$/;
+
+function scenarioId(value) {
+  if (typeof value !== 'string' || !SCENARIO_ID.test(value)) {
+    throw Object.assign(new Error('Nothing was run or changed: ' + JSON.stringify(String(value).slice(0, 60)) + ' is not the id of a scenario in the review store.'), { code: 'scenario-missing' });
+  }
+  return value;
 }
 
 class FlowPanel {
@@ -48,8 +62,14 @@ class FlowPanel {
   static stagesChanged(file) {
     const dir = path.normalize(path.dirname(file)).toLowerCase();
     for (const p of FlowPanel.panels.values()) {
-      if (path.normalize(p.host.storeDirResolved(p.root)).toLowerCase() === dir && !p.loading) p.load({ quiet: true });
+      // also while it is loading: what was written may have come after the read, and load() queues one more
+      if (path.normalize(p.host.storeDirResolved(p.root)).toLowerCase() === dir) p.load({ quiet: true });
     }
+  }
+
+  /** Records written from outside the canvas (an assistant reporting on a request) show up by themselves. */
+  static reviewsChanged(file) {
+    FlowPanel.stagesChanged(file);
   }
 
   static async open(host, root, entry, opts) {
@@ -166,6 +186,18 @@ class FlowPanel {
       if (this.pinnedVersion) args.push('--version', this.pinnedVersion);
       const res = await this.host.cli(this.root, args);
       this.bundle = res.bundle;
+      // A same-size edit may be invisible in the listing. Keep the reason for
+      // this refusal on the row so the person can choose what to do about it.
+      if (opts.checked) {
+        const row = (this.bundle.scenarios || []).find((s) => s.id === opts.checked.id);
+        if (row?.readiness?.bySize) {
+          row.readiness = opts.checked.readiness;
+          for (const request of Object.values(this.bundle.requests || {})) {
+            const item = request.plan?.items?.find(i => i.kind === 'scenario' && i.scenario === row.id);
+            if (item) item.problems = row.readiness.problems;
+          }
+        }
+      }
       if (this.pinnedVersion && this.bundle.isCurrent) this.pinnedVersion = null;
       const entry = this.bundle.entry;
       const name = entry.qualname || path.basename(entry.file);
@@ -202,6 +234,50 @@ class FlowPanel {
 
   async human() {
     return ['--human', '--by', await this.host.userName()];
+  }
+
+  /** Run the entry on the canvas under the recorder; what it records is imported when it ends. */
+  async recordRun() {
+    return record.launch(this.host, this.root, this.bundle.snapshot.entry);
+  }
+
+  /** A run record arrived in the store (a recorded run ended): show it. */
+  static runsChanged(file) {
+    const dir = path.normalize(path.dirname(path.dirname(file))).toLowerCase();
+    for (const p of FlowPanel.panels.values()) {
+      if (path.normalize(p.host.storeDirResolved(p.root)).toLowerCase() === dir) p.load({ quiet: true });
+    }
+  }
+
+  // Refresh the count just before asking about a shared requirement.
+  async scenarioScope(id) {
+    const { requests } = await this.cli(['scenario', 'show', id]);
+    const n = (requests || []).length;
+    if (this.host.language?.() === 'zh') return n + ' 个待处理的请求使用此场景。';
+    return n === 1 ? '1 open request names this scenario.' : n + ' open requests name this scenario.';
+  }
+
+  /** Save the comparison run, scenarios, rules and checks. Empty choices remove the plan. */
+  async setPlan(id, plan) {
+    plan = plan || {};
+    return this.cli(['request', 'plan', String(id)], {
+      ...(plan.scenarios ? { scenarios: plan.scenarios } : plan.scenario ? { scenario: plan.scenario } : {}),
+      before: plan.before ? String(plan.before) : null,
+      rules: (plan.rules || []).map(String).join(','),
+      checks: (plan.checks || []).map(String).join(','),
+      human: true, by: await this.host.userName(),
+    });
+  }
+
+  /**
+   * Hand a change request to a command-line assistant. It edits the source,
+   * which this extension never does; the user is told so and asked first.
+   */
+  async handRequest(id) {
+    // one id, or several: the requests a person hands on together become one task
+    const job = await assistant.launch(this.host, this.root, 'change', { request: id, entry: this.entry });
+    if (job) await this.load({ quiet: true });
+    return job;
   }
 
   async act(label, fn) {
@@ -308,6 +384,12 @@ class FlowPanel {
     this.post({ type: 'exercise' });
   }
 
+  /** Press one control of the side panel, named by what it does; with a value, choose it in a select (used by the integration test). */
+  press(act, value) {
+    this.lastPress = null;
+    this.post(value === undefined ? { type: 'press', act: String(act) } : { type: 'press', act: String(act), value });
+  }
+
   /** Ask the canvas what it is showing (used by the integration test). */
   probe() {
     this.lastProbe = null;
@@ -410,11 +492,6 @@ class FlowPanel {
             this.post({ type: 'preview', runId: msg.runId, key: msg.key, error: String((err && err.message) || err) });
           }
         })();
-      case 'runDetail':
-        return this.act('loading run', async () => {
-          const res = await this.cli(['run', 'show', msg.runId]);
-          this.post({ type: 'runDetail', run: res.run });
-        });
       case 'compareRuns':
         return this.act('comparing runs', async () => {
           const res = await this.cli(['run', 'compare', msg.a, msg.b]);
@@ -458,6 +535,175 @@ class FlowPanel {
           }
           await this.load({ focus });
         });
+      case 'caption':
+        // what a step does, in the reader's words: laid over the graph, never written into the source
+        return this.act('saving the caption', async () => {
+          const who = { human: true, by: await this.host.userName() };
+          const at = ['--entry', this.entry];
+          if (!this.bundle.isCurrent) at.push('--version', this.bundle.graphVersion);
+          if (msg.op === 'remove') await this.cli(['caption', 'remove', String(msg.id)].concat(at), who);
+          else await this.cli(['caption', 'set', String(msg.id)].concat(at), Object.assign({ text: String(msg.text || '') }, who));
+          await this.load({});
+        });
+      case 'addRequest':
+        // a change asked for on a step: the person says what it should do, and may hand it on at once
+        return this.act('saving the request', async () => {
+          const args = ['request', 'add', '--entry', this.entry];
+          if (!this.bundle.isCurrent) args.push('--version', this.bundle.graphVersion);
+          const res = await this.cli(args, { target: msg.target, content: msg.content, human: true, by: await this.host.userName() });
+          // what the person said will settle it goes with it, before anybody is handed the task
+          const plan = msg.plan || {};
+          let refused = null;
+          if (plan.scenarios?.length || plan.scenario || plan.before || (plan.rules || []).length || (plan.checks || []).length) {
+            try {
+              await this.setPlan(res.request.id, plan);
+            } catch (err) {
+              refused = err;   // the request is kept; it is not handed on with a plan the person did not get
+            }
+          }
+          await this.load({});
+          if (refused) throw refused;
+          if (msg.hand) await this.handRequest(res.request.id);
+        });
+      case 'planRequest':
+        // the same, said of a request that is already there
+        return this.act('saving what settles the request', async () => {
+          await this.setPlan(String(msg.id), msg.plan);
+          await this.load({});
+        });
+      case 'recordLike':
+        // the run after a change: the entry, called as the run from before was. Runs the user's code, after asking
+        return this.act('recording a run', () => record.launchLike(this.host, this.root, String(msg.run), msg.label || ''));
+      case 'acceptRequest':
+        // the person accepts what came of a request; with `check`, what the run observed is kept to be run again
+        return this.act('accepting the request', async () => {
+          const who = { human: true, by: await this.host.userName() };
+          const rec = (this.bundle.reviews || []).find((r) => r.id === String(msg.id));
+          if (msg.check) {
+            // what is kept is what the person looked at: the run whose values the canvas showed them.
+            // Never a run picked here: one that ended a moment ago is one nobody has seen.
+            if (!rec || rec.target.type !== 'node' || !msg.run) {
+              throw new Error('Look at what a run recorded for this step before keeping it as a check: show the run on the graph, then accept. Or accept without a check.');
+            }
+            // asked of the store, not of what the canvas last loaded: a run may have ended since.
+            const now = ((await this.cli(['request', 'list', '--entry', rec.entry])).requests || []).find((r) => r.id === rec.id);
+            const failed = (now && now.observedFailed) || [];
+            const seen = ((now && now.observedIn) || []).filter((id) => failed.indexOf(id) < 0);
+            if (seen.indexOf(String(msg.run)) < 0) {
+              // nothing to keep: the request stays open instead of being closed on no evidence
+              throw new Error('The run you were shown (' + msg.run + ') is no longer a run of this version that reached the step and ended well. Look at the request again, then accept.');
+            }
+            await this.cli(['check', 'add', '--entry', rec.entry], Object.assign({ node: rec.target.id, run: String(msg.run), statement: rec.content, request: rec.id }, who));
+          }
+          await this.cli(['review', 'update', String(msg.id)], Object.assign({ status: 'resolved' }, who));
+          await this.load({});
+        });
+      case 'runCheck':
+        return this.act('running a check', () => record.launchCheck(this.host, this.root, String(msg.id), msg.title || ''));
+      case 'addRule':
+        // a person states how a step must compare between the two calls they are looking at
+        return this.act('keeping the rule', async () => {
+          const args = ['rule', 'add', '--entry', this.entry, '--target', 'node:' + String(msg.node), '--runs', String(msg.a) + ',' + String(msg.b), '--expect', msg.expect === 'differs' ? 'differs' : 'same'];
+          await this.cli(args, Object.assign({ statement: String(msg.statement || '') }, msg.request ? { request: String(msg.request) } : {}, { human: true, by: await this.host.userName() }));
+          await this.load({});
+        });
+      case 'runRule':
+        return this.act('running a rule', () => record.launchRule(this.host, this.root, String(msg.id), msg.title || ''));
+      case 'removeRule':
+        return this.act('removing the rule', async () => {
+          await this.cli(['rule', 'remove', String(msg.id)], { human: true, by: await this.host.userName() });
+          await this.load({});
+        });
+      case 'addScenario':
+        // a person keeps the way a run was made, under a name, with the steps it is kept to reach
+        return this.act('keeping the scenario', async () => {
+          const reach = (Array.isArray(msg.reach) ? msg.reach : []).map(String);
+          await this.cli(['scenario', 'add'], { run: String(msg.run), title: String(msg.title || ''), reach: reach.join(','), human: true, by: await this.host.userName() });
+          await this.load({});
+        });
+      case 'scenarioStep': {
+        const zh = this.host.language?.() === 'zh';
+        const t = (key) => zh ? require('../media/i18n').ZH[key] || key : key;
+        return this.act(t('Updating the scenario step'), async () => {
+          const id = scenarioId(msg.id);
+          const { action, step } = msg;
+          if ((action !== 'accept' && action !== 'drop') || typeof step !== 'string' || !/^[\w][\w-]*$/.test(step)) {
+            throw Object.assign(new Error(t('Invalid scenario step or action.')), { code: 'scenario-invalid' });
+          }
+          if (action === 'drop') {
+            const scenario = this.bundle?.scenarios?.find((s) => s.id === id);
+            const kept = scenario?.mustReach?.find((s) => s.id === step);
+            const detail = (scenario?.title || id) + '\n' + (kept ? kept.label + ' (' + kept.file + ':' + kept.line + ')' : step) + '\n' + await this.scenarioScope(id);
+            const forget = t('Forget this step');
+            const answer = await vscode.window.showWarningMessage(t('Forget this step for this scenario?'),
+              { modal: true, detail }, forget);
+            if (answer !== forget) return;
+          }
+          // Check the very statement the button was drawn for, even when a
+          // newer bundle or another edit arrived while the click was in flight.
+          const who = { human: true, by: await this.host.userName() };
+          if (action === 'accept' && msg.replacement) who.replacement = msg.replacement;
+          await this.cli(['scenario', 'step', id, '--' + action, step], who);
+          await this.load({});
+        });
+      }
+      case 'runScenario':
+        // runs the user's code, the way the scenario was kept, in a terminal, after asking
+        return this.act('running a scenario', async () => {
+          const id = scenarioId(msg.id);
+          // What the row on the canvas says is as of the last reading of the flow, and nothing reads
+          // it again when a data file is edited. So the model looks at the files now, before the
+          // person is asked and before a line is typed that the recorder would only refuse.
+          let now;
+          try {
+            now = (await this.cli(['scenario', 'show', id, '--thorough'])).scenario;
+            const check = now && now.readiness;
+            if (!check || now.id !== id || !Array.isArray(check.problems) || check.bySize?.length ||
+                check.ready !== (check.problems.length === 0)) {
+              throw Object.assign(new Error('Nothing was run. The recorder could not confirm the inputs of this scenario.'), { code: 'scenario-not-ready' });
+            }
+          } catch (err) {
+            await this.load({ quiet: true });   // it may be gone from the store: the canvas then shows what is there
+            throw err;
+          }
+          const problems = now.readiness.problems;
+          // what is gone the recorder runs without for nobody; what changed, only when the person says so
+          const canChange = problems.every((p) => ['input-changed', 'file-changed', 'file-appeared', 'folder-changed'].includes(p.kind));
+          if (problems.length && (!canChange || msg.changed !== true)) {
+            await this.load({ quiet: true, checked: now });
+            throw Object.assign(new Error(
+              'Nothing was run. ' + (canChange ? 'This scenario is not as it was kept (' : 'This scenario cannot be run as it was kept (') + record.notAsKept(problems) + ').' +
+              (canChange ? ' Use "Run on the files as they are now…" to run it on these files.' : '')), { code: 'scenario-not-ready' });
+          }
+          const title = now && typeof now.title === 'string' ? now.title : msg.title || '';
+          // on other files only where there are any: when all is as it was kept, it is run as kept
+          return record.launchScenario(this.host, this.root, id, title, !!msg.changed && problems.length > 0, problems);
+        });
+      case 'removeScenario':
+        return this.act('removing the scenario', async () => {
+          const id = scenarioId(msg.id);
+          const zh = this.host.language?.() === 'zh';
+          const remove = zh ? '移除' : 'Remove';
+          const title = this.bundle?.scenarios?.find(s => s.id === id)?.title || id;
+          const detail = title + '\n' + await this.scenarioScope(id);
+          const answer = await vscode.window.showWarningMessage(zh ? '移除此场景？' : 'Remove this scenario?',
+            { modal: true, detail }, remove);
+          if (answer !== remove) return;
+          await this.cli(['scenario', 'remove', id], { human: true, by: await this.host.userName() });
+          await this.load({});
+        });
+      case 'removeCheck':
+        return this.act('removing the check', async () => {
+          await this.cli(['check', 'remove', String(msg.id)], { human: true, by: await this.host.userName() });
+          await this.load({});
+        });
+      case 'recordRun':
+        // runs the user's code under the recorder, in a terminal, after asking
+        return this.act('recording a run', () => this.recordRun());
+      case 'handRequest':
+        return this.act('handing the request to an assistant', () => this.handRequest(String(msg.id)));
+      case 'handRequests':
+        return this.act('handing the requests to an assistant', () => this.handRequest((msg.ids || []).map(String)));
       case 'updateReview':
         return this.act('saving record', async () => {
           const payload = { human: true, by: await this.host.userName() };
@@ -530,7 +776,8 @@ class FlowPanel {
           this.post({ type: 'refs', references: res.references, requestId: msg.requestId });
         });
       case 'openFile': {
-        const file = msg.path;
+        // a path inside the project is given as the project knows it
+        const file = msg.path && !path.isAbsolute(msg.path) ? path.join(this.root, msg.path.split('/').join(path.sep)) : msg.path;
         if (file && fs.existsSync(file)) {
           vscode.commands.executeCommand('vscode.open', vscode.Uri.file(file));
         } else {
@@ -556,6 +803,9 @@ class FlowPanel {
         return;
       case 'exerciseResult':
         this.lastExercise = msg;
+        return;
+      case 'pressResult':
+        this.lastPress = msg;
         return;
       default:
         this.host.log('unknown message from canvas: ' + msg.type);

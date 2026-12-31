@@ -32,6 +32,8 @@
     // bundled (what is kept for later goes along one line per container, see graph.js), not every
     // edge on its own. Before there was bundling, 'all' was the only way to see it: who has that
     // saved from then gets the bundled picture.
+    // behavior: a step that has words for what it does shows them first and its code under them; code: as written
+    read: saved.read === 'code' ? 'code' : 'behavior',
     wires: saved.wires === 'all' && saved.wv !== 2 ? 'bundle' : saved.wires || (saved.layout === 'outline' ? 'selection' : 'bundle'), // off | selection | bundle | all
     control: saved.control !== false,
     pins: new Set(saved.pins || []), // steps whose recorded values are shown
@@ -43,6 +45,7 @@
     overlay: null,
     comparison: null,
     search: { q: '', hits: [], idx: -1 },
+    marks: null, // { request, ids, idx, gone }: every step that differs from the graph a change was asked on, shown on the graph
     ask: { context: null, checked: null },
     drafts: {},
     failure: null,
@@ -82,9 +85,12 @@
       tab: state.tab, wires: state.wires, wv: 2, control: state.control, layout: state.layout,
       moved: Object.fromEntries(Array.from(state.moved).slice(0, 2000)),
       pins: Array.from(state.pins).slice(0, 500), values: state.values, runId: state.runId,
-      valuesPlace: state.valuesPlace, bgr: state.bgr, dockH: state.dockH,
+      valuesPlace: state.valuesPlace, bgr: state.bgr, dockH: state.dockH, read: state.read,
     });
   }
+
+  // change requests that are still open, in the order a request moves through them
+  const REQUEST_ORDER = ['asked', 'handed', 'reported', 'lost', 'nearby', 'changed', 'observed'];
 
   // ---------------------------------------------------------------- decoration
   /**
@@ -151,6 +157,8 @@
     }
     const hits = new Set(state.search.hits);
     const current = state.search.idx >= 0 ? state.search.hits[state.search.idx] : null;
+    const marked = new Set(state.marks ? state.marks.ids : []);
+    const markedNow = state.marks ? state.marks.ids[state.marks.idx] : null;
     const cache = new Map();
     const empty = {};
     return function deco(v) {
@@ -171,7 +179,7 @@
       if (ov && n.kind !== 'group') {
         const o = ov[v.id];
         if (o) {
-          d.obs = o.state;
+          d.obs = o.unproven ? 'unproven' : o.state;
           d.obsCount = o.count;
           d.obsFailed = o.status === 'failed';
         }
@@ -182,10 +190,29 @@
       const recs = model.reviewsByNode.get(v.id);
       if (recs) {
         for (const r of recs) {
+          if (r.kind === 'request') {
+            // a change asked for here: the card says how far it has got (the furthest of several)
+            const st = (state.bundle.requests || {})[r.id];
+            const at = st ? REQUEST_ORDER.indexOf(st.state) : -1;
+            if (at >= 0 && at >= REQUEST_ORDER.indexOf(d.request || '')) d.request = st.state;
+            continue;
+          }
           if (r.status === 'confirmed') d.confirmed = (d.confirmed || 0) + 1;
           else if (r.author.indexOf('ai:') === 0) d.ai = (d.ai || 0) + 1;
           else d.notes = (d.notes || 0) + 1;
         }
+      }
+      // behaviour that was accepted here and kept as a check: how it did when last run
+      for (const c of state.bundle.checks || []) {
+        if (c.node.id !== v.id) continue;
+        const rank = ['pass', 'not-run', 'stale', 'unproven', 'not-reached', 'not-comparable', 'error', 'fail'];
+        if (rank.indexOf(c.state) >= rank.indexOf(d.check || 'pass') || !d.check) d.check = c.state;
+      }
+      // a rule stated on this step: whether it held when its two calls were last made
+      for (const r of state.bundle.rules || []) {
+        if (r.node.id !== v.id) continue;
+        const rank = ['pass', 'not-run', 'stale', 'unproven', 'not-reached', 'not-comparable', 'error', 'fail'];
+        if (rank.indexOf(r.state) >= rank.indexOf(d.rule || 'pass') || !d.rule) d.rule = r.state;
       }
       // a stage an assistant proposed is its inference until a person takes it over
       if (n.kind === 'group' && n.author && n.author.indexOf('ai:') === 0) d.aiStage = n.author;
@@ -201,6 +228,8 @@
       }
       if (hits.has(v.id)) d.hit = true;
       if (current === v.id) d.hitCurrent = true;
+      if (marked.has(v.id)) d.mark = true;
+      if (markedNow === v.id) d.markNow = true;
       cache.set(v.id, d);
       return d;
     };
@@ -343,7 +372,8 @@
     const exact = new Set(state.selection); // the selected steps show their own edges, from step to step
     // every edge on its own only when asked for: otherwise what has to pass a row goes along one line
     const bus = state.wires !== 'all';
-    const lay = graph ? FR.graphLayout(view, state.model, state.layout === 'net' ? { free: true, moved: state.moved, exact, bus } : { exact, bus }) : FR.layout(view.root);
+    const read = state.read;
+    const lay = graph ? FR.graphLayout(view, state.model, state.layout === 'net' ? { free: true, moved: state.moved, exact, bus, read } : { exact, bus, read }) : FR.layout(view.root);
     const deco = decorations();
     canvas.render(view, lay, deco, graph ? null : wirePairs(view), graph ? linkStyles(deco) : null);
     els.canvas.classList.toggle('no-control', !state.control);
@@ -385,6 +415,15 @@
     return true;
   }
 
+  /**
+   * Does the side panel list the pinned steps? It does while a run is being kept as a scenario
+   * (the form in the Runs tab offers the steps that are selected or pinned). A pin then draws
+   * the panel again; at any other time it leaves the panel as the reader has it.
+   */
+  function pinsAreListed() {
+    return state.tab === 'runs' && Object.keys(state.drafts).some((key) => key.indexOf('sc.new:') === 0);
+  }
+
   /** Say that one node is open, or closed. */
   function setOpen(key, on) {
     const ui = state.ui;
@@ -410,6 +449,16 @@
       inspector.render();
       persist();
     },
+    showScenario(id) {
+      actions.setTab('runs');
+      const row = Array.from(els.insp.querySelectorAll('[data-scenario]')).find(el => el.dataset.scenario === id);
+      if (row) {
+        const section = row.closest('details');
+        if (section) section.open = true;
+        row.scrollIntoView({ block: 'center' });
+        row.querySelector('button')?.focus({ preventScroll: true });
+      }
+    },
     /** Show or hide the recorded values of a step under its card. */
     togglePin(id) {
       if (!state.model.node(id)) return;
@@ -418,7 +467,7 @@
         state.pins.add(id);
         runForValues();
       }
-      draw({ keepInspector: true });
+      draw({ keepInspector: !pinsAreListed() });
     },
     setValues(mode) {
       state.values = mode === 'all' ? 'all' : 'pinned';
@@ -432,7 +481,7 @@
     },
     unpinAll() {
       state.pins.clear();
-      draw({ keepInspector: true });
+      draw({ keepInspector: !pinsAreListed() });
     },
     /**
      * Network view: a step is being dragged to another place. `dx`, `dy` are
@@ -596,9 +645,11 @@
     importRun() {
       post({ type: 'importRun' });
     },
-    setRun(runId) {
+    setRun(runId, alone) {
       state.runId = runId || null;
       state.overlay = null;
+      // asked for by itself (a request's "Show the run that reached it"): two runs side by side give way
+      if (alone) state.comparison = null;
       if (runId) post({ type: 'overlay', runId, requestId: ++requestSeq });
       draw();
     },
@@ -612,6 +663,107 @@
     },
     addReview(payload) {
       post(Object.assign({ type: 'addReview' }, payload));
+    },
+    setCaption(id, text) {
+      post({ type: 'caption', op: 'set', id, text });
+    },
+    removeCaption(id) {
+      post({ type: 'caption', op: 'remove', id });
+    },
+    recordRun() {
+      post({ type: 'recordRun' });
+    },
+    acceptRequest(id, check, run) {
+      // `run`: the run whose values the person was shown for this request, if any
+      post({ type: 'acceptRequest', id, check: !!check, run: run || null });
+    },
+    /**
+     * A change as a whole: every step that differs from the graph the request was made on is
+     * marked on the graph, wherever it is, and the way to each is opened.
+     */
+    showChanges(id) {
+      const marks = marksOf(id);
+      if (!marks) {
+        notice(t('Nothing differs from the graph this change was asked on.'));
+        return;
+      }
+      let first = null;
+      for (const sid of marks.ids) {
+        const key = keyFor(sid) || state.model.reveal(sid, state.ui);
+        if (!first) first = key;
+      }
+      state.marks = marks;
+      draw({ reveal: first, center: true, keepInspector: true });
+    },
+    stepChanges(dir) {
+      const m = state.marks;
+      if (!m || !m.ids.length) return;
+      m.idx = (m.idx + dir + m.ids.length) % m.ids.length;
+      const sid = m.ids[m.idx];
+      const key = keyFor(sid) || state.model.reveal(sid, state.ui);
+      draw({ reveal: key, center: true, keepInspector: true });
+    },
+    clearChanges() {
+      state.marks = null;
+      draw({ keepInspector: true });
+    },
+    runCheck(id, title) {
+      post({ type: 'runCheck', id, title: title || '' });
+    },
+    removeCheck(id) {
+      post({ type: 'removeCheck', id });
+    },
+    addRule(payload) {
+      post(Object.assign({ type: 'addRule' }, payload));
+    },
+    /** A rule that does not hold, asked for on its step: the request form opens with it, to be edited. */
+    askForRule(rule) {
+      const key = 'rq.text:' + rule.node.id;
+      if (!state.drafts[key]) state.drafts[key] = t('Make this rule hold: {rule}', { rule: rule.statement || rule.title });
+      this.select(rule.node.id, { reveal: true });
+    },
+    runRule(id, title) {
+      post({ type: 'runRule', id, title: title || '' });
+    },
+    removeRule(id) {
+      post({ type: 'removeRule', id });
+    },
+    /** Keep the way a run was made as a scenario: {run, title, reach: the steps it is kept to reach}. */
+    addScenario(payload) {
+      post(Object.assign({ type: 'addScenario' }, payload));
+    },
+    scenarioStep(id, step, action, replacement) {
+      post({ type: 'scenarioStep', id, step, action, ...(replacement ? { replacement } : {}) });
+    },
+    /** Run a scenario again; `changed` when the files it reads are not what they were and the reader runs it all the same. */
+    runScenario(id, title, changed) {
+      post({ type: 'runScenario', id, title: title || '', changed: !!changed });
+    },
+    removeScenario(id) {
+      post({ type: 'removeScenario', id });
+    },
+    addRequest(payload) {
+      post(Object.assign({ type: 'addRequest' }, payload));
+    },
+    /** Keep something the reader chose in the side panel (false forgets it), and draw the panel again. */
+    draft(key, value) {
+      if (value === false || value === null || value === undefined) delete state.drafts[key];
+      else state.drafts[key] = value;
+      inspector.render();
+    },
+    /** What will settle a request that is already there: {before, rules, checks}; nothing named takes it away. */
+    planRequest(id, plan) {
+      post({ type: 'planRequest', id, plan });
+    },
+    /** Record the entry again, called as an earlier run was: the run after a change. */
+    recordLike(run, label) {
+      post({ type: 'recordLike', run, label: label || '' });
+    },
+    handRequests(ids) {
+      post({ type: 'handRequests', ids });
+    },
+    handRequest(id) {
+      post({ type: 'handRequest', id });
     },
     updateReview(payload) {
       post(Object.assign({ type: 'updateReview' }, payload));
@@ -788,8 +940,12 @@
       add(modes, h('button', { class: state.layout === mode[0] ? 'on' : '', type: 'button', title: t(mode[2]), onclick: () => actions.setLayout(mode[0]) }, t(mode[1])));
     }
     const viewGroup = h('div', { class: 'tb-group' }, t('View'), modes);
-    if (state.layout === 'net' && state.moved.size) {
-      add(viewGroup, FR.button(t('Tidy up'), () => actions.tidy(), { quiet: true, title: t('Put every step you moved back where the layout places it') }));
+    if (state.layout === 'net') {
+      // always there, so that the toolbar does not change its height (and the canvas its size)
+      // at the moment a card is first dragged; it does something only when a card has been moved
+      const tidyUp = FR.button(t('Tidy up'), () => actions.tidy(), { quiet: true, title: t('Put every step you moved back where the layout places it') });
+      tidyUp.disabled = !state.moved.size;
+      add(viewGroup, tidyUp);
     }
     add(tb, viewGroup);
 
@@ -808,6 +964,16 @@
       } }, t(mode[1])));
     }
     add(tb, h('div', { class: 'tb-group' }, t('Data flow'), seg));
+    if (state.layout !== 'outline') {
+      const rd = h('div', { class: 'seg pick-read', role: 'group', 'aria-label': t('Read') });
+      for (const mode of [
+        ['behavior', 'behavior', 'A step that says what it does (a comment, a caption) shows that first, and its code under it'],
+        ['code', 'code', 'Every step shows its code first'],
+      ]) {
+        add(rd, h('button', { class: state.read === mode[0] ? 'on' : '', type: 'button', title: t(mode[2]), onclick: () => { state.read = mode[0]; draw({ keepInspector: true }); } }, t(mode[1])));
+      }
+      add(tb, h('div', { class: 'tb-group' }, t('Read'), rd));
+    }
     if (state.layout !== 'outline') {
       const vals = h('div', { class: 'seg pick-values', role: 'group', 'aria-label': t('Values') });
       for (const mode of [['panel', 'in a panel', 'Recorded values of pinned steps in a panel under the graph, pictures included; the graph stays clear'], ['cards', 'on cards', 'Recorded values under the cards of the steps you pin']]) {
@@ -857,9 +1023,29 @@
     }
   }
 
+  /** The steps a request changed that are in this graph, as marks; null when there are none. */
+  function marksOf(id) {
+    const st = (state.bundle.requests || {})[id];
+    const steps = st && st.since ? st.since.steps : [];
+    const ids = steps.filter((s) => s.status !== 'removed' && state.model.node(s.id)).map((s) => s.id);
+    if (!ids.length) return null;
+    return { request: id, ids, idx: 0, gone: steps.length - ids.length + ((st.since && st.since.more) || 0) };
+  }
+
   function renderBanner() {
     const b = state.bundle;
     els.banner.innerHTML = '';
+    if (state.marks) {
+      const m = state.marks;
+      const many = m.ids.length > 1;
+      add(els.banner, h('div', { class: 'banner marks' },
+        t('Marked: {n} step(s) that differ from the graph this change was asked on.', { n: m.ids.length }),
+        m.gone ? ' ' + t('{n} more are not in this graph (removed, or beyond the list).', { n: m.gone }) : '', ' ',
+        many ? FR.button('‹', () => actions.stepChanges(-1), { quiet: true, title: t('Previous') }) : null,
+        many ? h('span', { class: 'muted', text: ' ' + t('{i} of {n}', { i: m.idx + 1, n: m.ids.length }) + ' ' }) : null,
+        many ? FR.button('›', () => actions.stepChanges(1), { quiet: true, title: t('Next') }) : null, ' ',
+        FR.button(t('Clear marks'), () => actions.clearChanges(), { quiet: true })));
+    }
     if (!b.isCurrent) {
       add(els.banner, h('div', { class: 'banner hist' }, t('Historical graph {v}. The current graph is {c}.', { v: b.graphVersion, c: b.entry.current }), ' ', FR.button(t('Back to current'), () => actions.openVersion(null), { quiet: true })));
     }
@@ -970,6 +1156,12 @@
     }
     if (state.pins.size || state.values === 'all') runForValues();
     if (state.search.q) runSearchQuiet();
+    if (state.marks) {
+      // the graph was read again: the same request, as it stands now
+      const again = marksOf(state.marks.request);
+      if (again) again.idx = Math.min(state.marks.idx, again.ids.length - 1);
+      state.marks = again;
+    }
     applyFocus(msg.focus);
     if (!document.querySelector('.legend .lg') || first) {
       els.legend.replaceWith((els.legend = buildLegend()));
@@ -1207,7 +1399,7 @@
     // Network view: dragging a card puts it somewhere else, and only it; its
     // edges follow, it is not selected by that, and "Tidy up" puts it back.
     {
-      const tidy = () => Array.from(els.toolbar.querySelectorAll('button')).find((b) => b.textContent === t('Tidy up'));
+      const tidy = () => Array.from(els.toolbar.querySelectorAll('button')).find((b) => b.textContent === t('Tidy up') && !b.disabled);
       const movedBefore = new Map(state.moved);
       state.moved.clear();
       actions.select(null);
@@ -1277,6 +1469,45 @@
     return report;
   }
 
+  function available(el) {
+    if (el.disabled || (el.getClientRects && !el.getClientRects().length)) return false;
+    for (let node = el; node && node.nodeType === 1; node = node.parentNode) {
+      if (node.hidden || node.inert || node.disabled || node.getAttribute('aria-disabled') === 'true'
+          || node.getAttribute('aria-hidden') === 'true') return false;
+      if (node.tagName === 'DETAILS' && !node.open && !node.querySelector('summary')?.contains(el)) return false;
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || ['hidden', 'collapse'].includes(style.visibility) || style.opacity === '0') return false;
+    }
+    return true;
+  }
+
+  // Test hook. A scoped press must resolve to just one available control.
+  function pressControl(act, choice) {
+    const scope = choice && typeof choice === 'object' ? choice : { value: choice };
+    const matches = Array.from(els.insp.querySelectorAll('[data-act]')).filter(el =>
+      el.dataset.act === act && ['request', 'scenario', 'step'].every(key =>
+        scope[key] === undefined || el.closest('[data-' + key + ']')?.dataset[key] === scope[key]));
+    const result = { found: !!matches.length, done: false };
+    const visible = matches.filter(available);
+    if (visible.length !== 1) return result;
+    const el = visible[0];
+    if (scope.value !== undefined) {
+      if (el.tagName !== 'SELECT') return result;
+      const value = String(scope.value);
+      const option = Array.from(el.querySelectorAll('option')).find(o => o.value === value);
+      const group = option?.closest('optgroup');
+      if (!option || option.disabled || option.hidden || group?.disabled || group?.hidden) return result;
+      el.value = value;
+      if (el.value !== value) return result;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      result.value = el.value;
+      result.done = el.value === value;
+    } else if (el.tagName === 'BUTTON' || el.type === 'checkbox') {
+      result.done = el.click() !== false;
+    }
+    return result;
+  }
+
   window.addEventListener('message', (event) => {
     const msg = event.data;
     if (!msg || !msg.type) return;
@@ -1308,6 +1539,11 @@
       case 'comparison': {
         state.comparison = msg.comparison;
         state.tab = 'runs';
+        // the two runs that are compared are the two the form names, however the comparison was asked for
+        if (msg.comparison.a && msg.comparison.b) {
+          state.drafts['cmp.a'] = msg.comparison.a.runId;
+          state.drafts['cmp.b'] = msg.comparison.b.runId;
+        }
         const early = msg.comparison.earliestDifference;
         if (early && state.model.node(early.node)) {
           state.selection = [early.node];
@@ -1331,8 +1567,29 @@
         notice(t('Save answer'));
         break;
       case 'reveal':
-        actions.select(msg.nodeId, { reveal: true, center: true });
+        // with `tab`, the side panel is turned to it first (the tests ask for the step's own panel)
+        if (msg.tab) state.tab = msg.tab;
+        // and what is open in it (a form, a list) is as the caller says: the preview asks for a picture this way
+        if (msg.drafts) Object.assign(state.drafts, msg.drafts);
+        // and the run that is on the graph, by itself (what a reader gets with "Show on graph")
+        if (msg.runId && msg.runId !== state.runId) actions.setRun(msg.runId, true);
+        if (msg.nodeId) actions.select(msg.nodeId, { reveal: true, center: true });
+        else draw();
         break;
+      case 'showChanges':
+        if (msg.id) actions.showChanges(msg.id);
+        else actions.clearChanges();
+        break;
+      case 'showEffect': {
+        // the list of steps whose values moved, opened in the request, on the step it was asked about
+        // (the preview and the tests ask for it)
+        state.drafts['fx.open:' + msg.id] = true;
+        const asked = (state.bundle.reviews || []).find((r) => r.id === msg.id);
+        state.tab = 'step';
+        if (asked && asked.target.type === 'node' && state.model.node(asked.target.id)) actions.select(asked.target.id, { reveal: true, center: true });
+        else draw();
+        break;
+      }
       case 'preview':
         dock.setPicture(msg);
         break;
@@ -1355,6 +1612,11 @@
           report = { failed: String(err && err.stack ? err.stack : err).slice(0, 600), errors: errors.slice(0, 5) };
         }
         post({ type: 'exerciseResult', report });
+        break;
+      }
+      case 'press': {
+        const result = pressControl(msg.act, msg.value);
+        post({ type: 'pressResult', act: msg.act, ...result, pressed: result.done });
         break;
       }
       case 'probe': {
@@ -1391,6 +1653,68 @@
           pins: state.pins.size,
           valueText: Array.from(document.querySelectorAll('.dock .cell, .vals')).map((el) => el.textContent).join(' | ').slice(0, 400),
           edgeLabels: document.querySelectorAll('text.ge-label').length,
+          // cards that say a change is asked for there
+          requestMarks: document.querySelectorAll('.nd .m.req').length,
+          // steps marked as changed by one request ("Show on the graph")
+          marked: document.querySelectorAll('.nd.marked').length,
+          markedOf: state.marks ? state.marks.ids.length : 0,
+          checkMarks: document.querySelectorAll('.nd .m.chk').length,
+          // rules: on the cards, in the side panel, and the form that states one under a comparison
+          ruleMarks: document.querySelectorAll('.nd .m.rul').length,
+          ruleRows: document.querySelectorAll('li.record.rule').length,
+          ruleFailing: document.querySelectorAll('li.record.rule.ck-fail').length,
+          ruleForm: document.querySelectorAll('.rule-new').length,
+          ruleText: Array.from(document.querySelectorAll('li.record.rule')).map((el) => el.textContent).join(' | ').slice(0, 500),
+          // scenarios in the Runs tab: the ways to run it that were kept, how each stands, and the form that keeps one
+          scenarioFocus: document.activeElement?.closest('[data-scenario]')?.dataset.scenario,
+          primaryScenarios: Array.from(els.insp.querySelectorAll('.scenario .btn.primary[data-act=sc-run]'))
+            .map(el => el.closest('[data-scenario]').dataset.scenario),
+          scenarioDetails: Array.from(els.insp.querySelectorAll('li.record.scenario')).map(row => ({
+            id: row.dataset.scenario,
+            steps: Array.from(row.querySelectorAll('.sc-step')).map(el => [el.dataset.step, el.querySelector('.plan-mark').textContent]),
+            acts: Array.from(row.querySelectorAll('[data-act]')).filter(available).map(el => el.dataset.act),
+          })),
+          planControls: Array.from(els.insp.querySelectorAll('.rq-plan [data-act]')).filter(available)
+            .map(el => [el.closest('[data-request]')?.dataset.request, el.closest('[data-scenario]')?.dataset.scenario, el.dataset.act]),
+          scenarioRows: document.querySelectorAll('li.record.scenario').length,
+          scenarioOk: document.querySelectorAll('li.record.scenario.sc-ok').length,
+          scenarioReached: document.querySelectorAll('li.record.scenario .sc-step.ok').length,
+          scenarioForm: document.querySelectorAll('.sc-new').length,
+          scenarioPicks: document.querySelectorAll('.sc-new .sc-pick').length,
+          scenarioFormText: (document.querySelector('.sc-new') || { textContent: '' }).textContent.slice(0, 400),
+          scenarioText: Array.from(document.querySelectorAll('li.record.scenario')).map((el) => el.textContent).join(' | ').slice(0, 600),
+          // what will settle a request, in the request shown in the side panel: how each thing stands, what
+          // can be done about it (by what the buttons do, not by what they say), and the form when it is open
+          planRows: document.querySelectorAll('.rq-plan').length,
+          planSettled: document.querySelectorAll('.rq-plan.settled').length,
+          planOk: document.querySelectorAll('.rq-plan .plan-item.ok').length,
+          planOpen: document.querySelectorAll('.rq-plan .plan-item.open, .rq-plan .plan-item.bad').length,
+          planText: (document.querySelector('.rq-plan') || { textContent: '' }).textContent.slice(0, 600),
+          planForm: (() => {
+            const form = document.querySelector('.rq-plan.editing');
+            if (!form) return null;
+            const run = form.querySelector('select');
+            return { before: run ? run.value : null, picked: Array.from(form.querySelectorAll('input[type=checkbox]')).map((el) => el.checked) };
+          })(),
+          planScenarios: Array.from(els.insp.querySelectorAll('.rq-plan.editing [data-act="plan-scenario"]'))
+            .filter(el => el.checked).map(el => el.value),
+          acts: Array.from(els.insp.querySelectorAll('[data-act]')).map((el) => el.getAttribute('data-act')),
+          primaryActs: Array.from(els.insp.querySelectorAll('.btn.primary[data-act]')).map((el) => el.getAttribute('data-act')),
+          run: state.runId,
+          comparing: !!state.comparison,
+          // what a change did to the values, in the request shown in the side panel: steps listed, and those the graph does not explain
+          effectSteps: document.querySelectorAll('.rq-effect li.fx').length,
+          effectOthers: document.querySelectorAll('.rq-effect .fx-foreign li.fx').length,
+          unreached: document.querySelectorAll('.since-unreached').length,
+          diskFiles: document.querySelectorAll('.rq-files li').length,
+          diskByRun: document.querySelectorAll('.rq-files li.by-run').length,
+          runFiles: document.querySelectorAll('.run-files').length,
+          diskText: (document.querySelector('.rq-files') || { textContent: '' }).textContent,
+          effectUnexplained: document.querySelectorAll('.rq-effect li.fx-elsewhere').length,
+          effectText: (document.querySelector('.rq-effect') || { textContent: '' }).textContent.slice(0, 300),
+          // read as behaviour: cards that show what the step does first, and which way the canvas reads
+          read: state.read,
+          saying: document.querySelectorAll('.nd.says').length,
           world: { w: Math.round(parseFloat(els.canvas.querySelector('.world').style.width) || 0), h: Math.round(parseFloat(els.canvas.querySelector('.world').style.height) || 0) },
           bars: document.querySelectorAll('.nd > .bar').length,
           pendingBars: document.querySelectorAll('.nd.pending > .bar').length,

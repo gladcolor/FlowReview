@@ -34,6 +34,8 @@
     "virtualWorkspaces": false
   },
   "activationEvents": [
+    "onLanguage:python",
+    "workspaceContains:**/*.py",
     "onWebviewPanel:flowReview.canvas",
     "onUri",
     "workspaceContains:.flowreview-selftest.json"
@@ -67,6 +69,11 @@
       {
         "command": "flowReview.confirmBaseline",
         "title": "Confirm Current Flow as Baseline",
+        "category": "Flow Review"
+      },
+      {
+        "command": "flowReview.recordRun",
+        "title": "Record a Run of This Flow…",
         "category": "Flow Review"
       },
       {
@@ -104,6 +111,17 @@
         "title": "Project Overview (Scan This Project)",
         "category": "Flow Review",
         "icon": "$(compass)"
+      },
+      {
+        "command": "flowReview.checkChange",
+        "title": "Check What Changed (Quick Check)",
+        "category": "Flow Review",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "flowReview.copyCheckHook",
+        "title": "Copy the Hook That Checks Every Change",
+        "category": "Flow Review"
       },
       {
         "command": "flowReview.projectGraph",
@@ -157,6 +175,11 @@
       ],
       "view/title": [
         {
+          "command": "flowReview.checkChange",
+          "when": "view == flowReview.entries",
+          "group": "navigation@-1"
+        },
+        {
           "command": "flowReview.overview",
           "when": "view == flowReview.entries",
           "group": "navigation@0"
@@ -204,7 +227,7 @@
     "viewsWelcome": [
       {
         "view": "flowReview.entries",
-        "contents": "No flow has been generated yet.\n\nScan the project to see where it starts, what it takes in, what it produces and what changes its behaviour. Your source is only read, never run or changed.\n\n[Scan This Project](command:flowReview.overview)\n\n[Whole Project as One Graph](command:flowReview.projectGraph)\n\nOr open a Python file, put the cursor in the function where your algorithm starts, and generate its flow.\n\n[Generate Flow for Function at Cursor](command:flowReview.generateFromFunction)"
+        "contents": "Has an assistant just worked here? See what the change did and what speaks against it.\n\n[Check What Changed](command:flowReview.checkChange)\n\nNo flow has been generated yet. Scan the project to see where it starts, what it takes in, what it produces and what changes its behaviour. Your source is only read, never run or changed.\n\n[Scan This Project](command:flowReview.overview)\n\n[Whole Project as One Graph](command:flowReview.projectGraph)\n\nOr open a Python file, put the cursor in the function where your algorithm starts, and generate its flow.\n\n[Generate Flow for Function at Cursor](command:flowReview.generateFromFunction)"
       }
     ],
     "configuration": {
@@ -244,6 +267,22 @@
           "default": true,
           "markdownDescription": "Re-analyze when a Python file in the workspace changes while a flow is open."
         },
+        "flowReview.afterChange": {
+          "type": "string",
+          "enum": [
+            "open",
+            "status",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Check it, say the verdict in the status bar, and open the page beside the editor without taking the keyboard",
+            "Check it and say the verdict in the status bar",
+            "Do nothing until the check is asked for"
+          ],
+          "default": "open",
+          "scope": "resource",
+          "markdownDescription": "What to do when Python files were changed by something other than your own saving, an AI assistant say. The check reads the source and the last version from Git; it runs nothing."
+        },
         "flowReview.language": {
           "type": "string",
           "enum": [
@@ -277,10 +316,100 @@
           "markdownDescription": "Command line for `flowReview.assistant: custom`. `{task}` is replaced by the path of the task file, `{prompt}` by a one-line instruction to read it. Example: `mytool run {task}`."
         }
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "flowReview.start",
+        "title": "Work on behaviour with Flow Review",
+        "description": "See what an assistant did to your Python code, by rules and without a model. Then see the code as a graph, say on a step what it should do instead, hand that to an assistant, and check what came of it.",
+        "steps": [
+          {
+            "id": "check",
+            "title": "See what an assistant changed",
+            "description": "After a change you did not save yourself, a page opens beside your editor: the verdict, the steps and values that changed, and what the program gave before and gives now. Nothing is run without asking.\n[Check What Changed](command:flowReview.checkChange)",
+            "media": {
+              "markdown": "media/walkthrough/0-check.md"
+            },
+            "completionEvents": [
+              "onCommand:flowReview.checkChange"
+            ]
+          },
+          {
+            "id": "overview",
+            "title": "See the whole project",
+            "description": "A read-only scan: the ways in, what is read and written, what is being changed. Your source is never run or changed.\n[Scan This Project](command:flowReview.overview)",
+            "media": {
+              "markdown": "media/walkthrough/1-overview.md"
+            },
+            "completionEvents": [
+              "onCommand:flowReview.overview"
+            ]
+          },
+          {
+            "id": "flow",
+            "title": "Open one flow",
+            "description": "Open a way in from the overview, or put the cursor in a function and generate its flow.\n[Generate Flow for Function at Cursor](command:flowReview.generateFromFunction)\n[Whole Project as One Graph](command:flowReview.projectGraph)",
+            "media": {
+              "markdown": "media/walkthrough/2-flow.md"
+            },
+            "completionEvents": [
+              "onCommand:flowReview.generateFromFunction",
+              "onCommand:flowReview.openFlow",
+              "onCommand:flowReview.projectGraph"
+            ]
+          },
+          {
+            "id": "read",
+            "title": "Read it as behaviour",
+            "description": "Steps say in words what they do. Where the source is silent, an assistant can write one line per step, marked as its inference.\n[Ask a Command-Line Assistant](command:flowReview.askAssistant)",
+            "media": {
+              "markdown": "media/walkthrough/3-read.md"
+            },
+            "completionEvents": [
+              "onCommand:flowReview.askAssistant"
+            ]
+          },
+          {
+            "id": "ask",
+            "title": "Say what a step should do instead",
+            "description": "Select a step and write under \"Change this step\" what it should do. You do not open a source file.",
+            "media": {
+              "markdown": "media/walkthrough/4-ask.md"
+            }
+          },
+          {
+            "id": "hand",
+            "title": "Hand it to an assistant",
+            "description": "The request becomes a task for Claude Code or Codex in a terminal you can see. Afterwards the graph shows every step that differs.",
+            "media": {
+              "markdown": "media/walkthrough/5-hand.md"
+            }
+          },
+          {
+            "id": "record",
+            "title": "See it run",
+            "description": "Record a run of the flow: which steps ran and what each produced. This runs your code, so it asks first.\n[Record a Run of This Flow](command:flowReview.recordRun)",
+            "media": {
+              "markdown": "media/walkthrough/6-record.md"
+            },
+            "completionEvents": [
+              "onCommand:flowReview.recordRun"
+            ]
+          },
+          {
+            "id": "accept",
+            "title": "Accept, and keep what you accepted",
+            "description": "Only you accept a change. What the run saw at the step can be kept as a check and run again after any later change.",
+            "media": {
+              "markdown": "media/walkthrough/7-accept.md"
+            }
+          }
+        ]
+      }
+    ]
   },
   "repository": {
     "type": "git",
-    "url": "local"
+    "url": "https://github.com/gladcolor/FlowReview"
   }
 }

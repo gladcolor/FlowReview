@@ -10,6 +10,9 @@ Nothing reachable from here imports or executes the analyzed project's code.
 import os
 import sys
 
+if "--hook" in sys.argv:
+    sys.dont_write_bytecode = True      # the tool can itself be inside the reviewed project
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from flowreview.cli import main  # noqa: E402

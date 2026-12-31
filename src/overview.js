@@ -93,9 +93,18 @@ class OverviewPanel {
       const cfg = this.host.config(vscode.Uri.file(this.root));
       const res = await this.host.cli(this.root, ['overview', '--max-depth', String(cfg.get('maxDepth', 8))]);
       this.data = res.overview;
+      // what has been asked to change, in any flow of the project, and how far each request has got
+      let requests = [];
+      try {
+        requests = (await this.host.cli(this.root, ['request', 'list', '--open'])).requests || [];
+      } catch (e) {
+        requests = []; // no review store yet: nothing has been asked
+      }
+      this.requests = requests;
       this.post({
         type: 'overview',
         data: this.data,
+        requests,
         settings: { language: this.host.language(), root: this.root, store: this.host.storeDirResolved(this.root), storeInside: !this.host.storeDir(this.root) },
       });
     } catch (err) {
@@ -128,6 +137,13 @@ class OverviewPanel {
         case 'openEntry': {
           // the flow of an entry, generated if it is not there yet
           const fp = await FlowPanel.open(this.host, this.root, String(msg.entry), { analyze: true });
+          if (this.host.tree) this.host.tree.refresh();
+          return fp;
+        }
+        case 'openRequest': {
+          // a change that was asked for: its flow, at the step it is about
+          const focus = msg.node ? { nodeId: String(msg.node) } : null;
+          const fp = await FlowPanel.open(this.host, this.root, String(msg.entry), { focus });
           if (this.host.tree) this.host.tree.refresh();
           return fp;
         }

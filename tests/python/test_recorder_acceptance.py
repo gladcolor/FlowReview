@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import unittest
@@ -47,6 +48,49 @@ class RecorderTests(ProjectCase):
 
         self.assertIn("unrepresentable", recorder.summarize(Bad())["repr"])
         self.assertEqual(recorder.summarize({1, 2})["digest"], recorder.summarize({2, 1})["digest"])
+
+    def test_a_run_says_which_files_it_read_and_wrote(self):
+        self.write({"io_job.py": """
+            import json
+            import os
+            import tempfile
+
+            import helper_mod
+
+
+            def run(out="out"):
+                with open("data/in.csv", encoding="utf-8") as f:
+                    rows = f.read().split()
+                os.makedirs(out, exist_ok=True)
+                with open(os.path.join(out, "result.json"), "w", encoding="utf-8") as f:
+                    json.dump({"n": len(rows), "k": helper_mod.K}, f)
+                with open(os.path.join(out, "log.txt"), "a", encoding="utf-8") as f:
+                    f.write("done")
+                fd = os.open(os.path.join(tempfile.gettempdir(), "flowreview-watch-test.tmp"), os.O_WRONLY | os.O_CREAT)
+                os.close(fd)
+                return len(rows)
+        """, "helper_mod.py": "K = 3\n", "data/in.csv": "1\n2\n3\n"})
+        try:
+            rec, _snap = recorder.record(self.root, "io_job.py::run", cwd=self.root)
+        finally:
+            leftover = os.path.join(__import__("tempfile").gettempdir(), "flowreview-watch-test.tmp")
+            if os.path.exists(leftover):
+                os.remove(leftover)
+        self.assertEqual(rec["status"], "ok", rec.get("error"))
+        heard = rec["files"]
+        # inside the project, by the path the project knows them by; the modules it imported are code, not data
+        self.assertEqual(heard["read"], ["data/in.csv"])
+        self.assertEqual(heard["written"], ["out/result.json", "out/log.txt"])
+        # outside it: what was written is named, with the temp folder shortened; what was read is counted
+        self.assertEqual(heard["outside"]["written"], ["<temp>/flowreview-watch-test.tmp"])
+        self.assertIn("native code", heard["note"])
+        # nothing is heard before or after the call: the analysis read the source, and that is not the program's doing
+        self.assertFalse([p for p in heard["read"] + heard["written"] if p.endswith(".py") or ".flowreview" in p])
+        # a second run in the same process starts from nothing
+        rec2, _ = recorder.record(self.root, "m.py::run", call_args=[2])
+        self.assertEqual((rec2["files"]["read"], rec2["files"]["written"]), ([], []))
+        # the header a list of runs carries has them too
+        self.assertEqual(runs.header(rec)["files"]["written"], heard["written"])
 
     def test_record_observes_steps_outputs_and_untaken_branches(self):
         rec, snap = recorder.record(self.root, "m.py::run", call_args=[4], call_kwargs={"k": 3},
@@ -143,6 +187,35 @@ class RecorderTests(ProjectCase):
         self.assertEqual(obs[starts(snap, "value = int")["id"]]["outputs"]["value"]["repr"], "21")
         flow = next(f for f in snap["flows"] if f["qualname"] == "double")
         self.assertEqual(obs[flow["root"]]["outputs"]["<return>"]["repr"], "42")
+
+    def test_a_scripts_words_can_come_from_a_file(self):
+        # What a person types for a script is kept off the command line: no two shells read
+        # quotes, `$`, `%` and backslashes alike. The recorder takes the words from the file.
+        self.write({"job.py": '''
+            import sys
+
+            if __name__ == "__main__":
+                words = sys.argv[1:]
+                print(len(words))
+        '''})
+        words = ["C:\\back\\slash", "$HOME", "%PATH%", "it's", 'say "hi"', "a,b", ""]
+        call = os.path.join(self._base, "call.json")
+        with open(call, "w", encoding="utf-8") as f:
+            json.dump({"text": "as typed", "argv": words}, f)
+        old_out = sys.stdout
+        sys.stdout = open(os.devnull, "w")
+        try:
+            code = recorder.main(["--root", self.root, "--entry", "job.py", "--import", "--label", "file",
+                                  "--call-json", "@" + call])
+        finally:
+            sys.stdout.close()
+            sys.stdout = old_out
+        self.assertEqual(code, 0)
+        rec = self.store().list_runs()[0]
+        self.assertEqual(rec["call"], {"argv": words})
+        snap = self.store().current_snapshot("job.py")
+        obs = {o["node"]: o for o in rec["observations"]}
+        self.assertEqual(obs[starts(snap, "words = sys.argv")["id"]]["outputs"]["words"]["len"], len(words))
 
 
 class AcceptanceTests(unittest.TestCase):

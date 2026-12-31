@@ -47,7 +47,7 @@
   const send = (msg) => window.postMessage(msg, '*');
   const log = [];
   window.FR_PREVIEW_LOG = log;
-  const show = () => send({ type: 'overview', data: data.overview, settings: Object.assign({}, data.settings, params.get('lang') ? { language: params.get('lang') } : {}) });
+  const show = () => send({ type: 'overview', data: data.overview, requests: data.requests || [], settings: Object.assign({}, data.settings, params.get('lang') ? { language: params.get('lang') } : {}) });
   window.acquireVsCodeApi = function () {
     return {
       getState() { return null; },

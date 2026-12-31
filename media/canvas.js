@@ -450,7 +450,9 @@
       else if (d.cmp === 'same') m.push('<span class="m cmp-same" title="' + esc(t('same')) + '">=</span>');
       else if (d.cmp === 'only-a') m.push('<span class="m cmp-only" title="' + esc(t('only in A')) + '">A</span>');
       else if (d.cmp === 'only-b') m.push('<span class="m cmp-only" title="' + esc(t('only in B')) + '">B</span>');
-      if (d.obs === 'observed') {
+      if (d.obs === 'unproven') {
+        m.push('<span class="m obs unseen" title="' + esc(t('The record cannot tell whether this was entered or only tested.')) + '">?</span>');
+      } else if (d.obs === 'observed') {
         if (d.obsFailed) m.push('<span class="m obs failed" title="' + esc(t('failed')) + '">✕</span>');
         else m.push('<span class="m obs seen" title="' + esc(t('executed {n} time(s)', { n: d.obsCount })) + '"><i></i>' + (d.obsCount > 1 ? '×' + d.obsCount : '') + '</span>');
       } else if (d.obs === 'not-executed') {
@@ -461,6 +463,9 @@
       if (d.confirmed) m.push('<span class="m rv human" title="' + esc(t('Human-confirmed')) + '"><i></i>' + (d.confirmed > 1 ? d.confirmed : '') + '</span>');
       if (d.notes) m.push('<span class="m rv note" title="' + esc(t('Records on this step')) + '"><i></i>' + (d.notes > 1 ? d.notes : '') + '</span>');
       if (d.ai) m.push('<span class="m rv ai" title="' + esc(t('AI inference')) + '"><i></i>' + (d.ai > 1 ? d.ai : '') + '</span>');
+      if (d.check) m.push('<span class="m chk ck-' + d.check + '" title="' + esc(t('Accepted behaviour kept as a check') + ': ' + t(FR.checkWords[d.check] || d.check)) + '">' + FR.checkGlyph(d.check) + '</span>');
+      if (d.rule) m.push('<span class="m rul ck-' + d.rule + '" title="' + esc(t('A rule is stated on this step') + ': ' + t(FR.ruleWords[d.rule] || d.rule)) + '">' + FR.ruleGlyph(d.rule) + '</span>');
+      if (d.request) m.push('<span class="m req rq-' + d.request + '" title="' + esc(t('A change is asked for here') + ': ' + t(FR.requestWords[d.request] || d.request)) + '">✎</span>');
       if (d.aiStage) m.push('<span class="m rv ai" title="' + esc(t('Grouped and named by {who}: an inference, until you take it over', { who: d.aiStage })) + '"><i></i></span>');
       if (d.unknown) m.push('<span class="m unk" title="' + esc(d.unknownWhy || t('unknown parts')) + '">?</span>');
       if (d.inside) {
@@ -473,6 +478,7 @@
           bits.push('<b class="' + cls + '">' + glyph + (n > 1 ? n : '') + '</b>');
           say.push(t(text, { n }));
         };
+        part(r.broken, 'b', '✘', '{n} check(s) or rule(s) that do not hold');
         part(r.unknown, 'u', '?', '{n} call(s) decided at run time');
         part(r.pending, 'p', '!', '{n} changed step(s) not yet observed');
         part(r.open, 'o', '□', '{n} open record(s)');
@@ -499,11 +505,14 @@
       if (d.unknown) cls.push('unknown');
       if (d.hit) cls.push('hit');
       if (d.hitCurrent) cls.push('hit-current');
+      if (d.mark) cls.push('marked');
+      if (d.markNow) cls.push('marked-now');
       if (d.earliest) cls.push('earliest');
       if (v.candidate) cls.push('candidate');
       if (v.isRoot) cls.push('root');
       if (n.flags && n.flags.indexOf('import') >= 0) cls.push('quiet');
       if (n.flags && n.flags.indexOf('call') >= 0 && v.kind !== 'flowbox') cls.push('is-call');
+      if (v.swap) cls.push('says'); // read as behaviour: what the step does first, its code under it
       const style = 'left:' + v.x + 'px;top:' + v.y + 'px;width:' + v.w + 'px;height:' + v.h + 'px';
       const out = ['<div class="' + cls.join(' ') + '" data-key="' + esc(v.key) + '" style="' + style + '" tabindex="0" role="button">'];
       if (d.diff) {
@@ -521,7 +530,13 @@
         label = esc(n.label);
         if (v.candidate) label = '<span class="kw">' + esc(t('candidate')) + '</span> ' + label;
       } else {
-        label = esc(n.label);
+        label = esc(v.swap ? n.title : n.label);
+      }
+      // whose words they are, when they are not the source's: an assistant's are its inference
+      const by = n.titleBasis === 'ai' ? '<span class="by ai" title="' + esc(t('Said by {who}: an inference, until you take it over', { who: String(n.titleBy || 'AI').replace(/^ai:/, '') }) + (n.titleStale ? '. ' + t('Written before this step\'s code changed.') : '')) + '">◇</span>' : '';
+      if (v.swap) {
+        label = by + label;
+        title = n.title + '\n' + n.label;
       }
       const head = ['<div class="hd" style="height:' + Math.min(v.headH || v.h, FR.metrics.headH) + 'px" title="' + esc(title || n.label) + '">'];
       head.push('<span class="ttl">' + label + '</span>');
@@ -537,8 +552,8 @@
       out.push(head.join(''));
       if (v.kind !== 'callref' && v.kind !== 'arm') {
         // a stage says how much is in it, when nobody has said what it is for
-        const sub = n.kind === 'group' && !n.title ? t(v.steps === 1 ? '1 step' : '{n} steps', { n: v.steps }) : n.title;
-        if (v.rows.subtitle) out.push('<div class="sub" title="' + esc(sub) + '">' + esc(sub) + '</div>');
+        const sub = v.swap ? n.label : n.kind === 'group' && !n.title ? t(v.steps === 1 ? '1 step' : '{n} steps', { n: v.steps }) : n.title;
+        if (v.rows.subtitle) out.push('<div class="sub' + (n.titleStale ? ' stale' : '') + '" title="' + esc(sub) + '">' + (v.swap ? '' : by) + esc(sub) + '</div>');
         if (FR.takes && FR.takes(v)) out.push('<div class="ft"><span class="takes" title="' + esc(t('Reads') + ': ' + n.reads.join(', ')) + '">← ' + esc(n.reads.join(', ')) + '</span></div>');
         if (v.rows.footer && v.kind !== 'flowbox') out.push(this._footer(n));
         if (v.vals) out.push(this._values(v.vals));

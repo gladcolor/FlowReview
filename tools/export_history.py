@@ -199,8 +199,15 @@ def render(path):
     return "\n".join(head + lines) + "\n", meta
 
 
+def short(session):
+    # A subagent's transcript is named "agent-<id>": eight letters of that are "agent-" and two
+    # of the id, and a day with a dozen subagents had two that began alike, one page written
+    # over the other. Their names keep twelve letters of the id.
+    return session[:18] if session.startswith("agent-") else session[:8]
+
+
 def md_name(meta):
-    return "%s-%s.md" % ((meta["start"] or "undated")[:10], meta["session"][:8])
+    return "%s-%s.md" % ((meta["start"] or "undated")[:10], short(meta["session"]))
 
 
 def export(extra=None, quiet=False):
@@ -244,7 +251,7 @@ def export(extra=None, quiet=False):
             "| Date | Session | Messages | Opening request |", "|---|---|---|---|"]
     for _start, name, meta in index:
         rows.append("| %s | [%s](%s) | %d user, %d assistant, %d tool calls | %s |" % (
-            (meta["start"] or "")[:10], meta["session"][:8], name, meta["user"], meta["assistant"],
+            (meta["start"] or "")[:10], short(meta["session"]), name, meta["user"], meta["assistant"],
             meta["tools"], meta["first"].replace("|", "\\|")))
     logs = sorted(n for n in os.listdir(OUT) if n.endswith("-log.md"))
     if logs:
@@ -310,7 +317,7 @@ def verify():
             note = "" if behind <= 0 else \
                 "  (the live transcript has grown by %d bytes since; the hook exports them when the session stops)" % behind
             print("ok    %s: byte-identical raw copy (%d bytes), all %d messages in full in %s%s"
-                  % (name[:8], copy_size, total, entry["markdown"], note))
+                  % (short(name), copy_size, total, entry["markdown"], note))
     if not sources:
         print("no Claude Code transcript found for %s" % REPO)
     print("history %s" % ("verified" if not problems else "has %d problem(s)" % problems))

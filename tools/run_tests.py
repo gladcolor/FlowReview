@@ -50,27 +50,29 @@ def run_python(pattern="test_*.py"):
     return subprocess.call(cmd, cwd=REPO, env=env)
 
 
-def run_js():
+def run_js(pattern="*.test.js"):
     node, env = find_node()
     if node is None:
         print("JS tests skipped: neither `node` nor a VS Code install was found.")
         return 2
-    files = sorted(glob.glob(os.path.join(REPO, "tests", "js", "*.test.js")))
+    files = sorted(glob.glob(os.path.join(REPO, "tests", "js", pattern)))
     if not files:
         print("no JS tests found")
         return 0
-    print("$ %s --test tests/js/*.test.js" % os.path.basename(node[0]), flush=True)
+    print("$ %s --test tests/js/%s" % (os.path.basename(node[0]), pattern), flush=True)
     # VS Code's binary is a GUI program: capture its output explicitly or it is lost on Windows
     proc = subprocess.run(node + ["--test", "--test-reporter=tap"] + files, cwd=REPO, env=env,
                           capture_output=True)
     text = (proc.stdout + proc.stderr).decode("utf-8", "replace")
-    shown = 0
+    failing = False                     # inside what a failing test says of itself
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("not ok", "# tests", "# pass", "# fail", "# skipped")) or \
-                (proc.returncode != 0 and shown < 200):
-            print(stripped if proc.returncode == 0 else line)
-            shown += 1
+        if stripped.startswith(("not ok", "# tests", "# pass", "# fail", "# skipped")):
+            print(stripped)
+            failing = stripped.startswith("not ok")
+        elif failing:
+            print(line.encode(sys.stdout.encoding or "utf-8", "replace").decode(sys.stdout.encoding or "utf-8"))
+            failing = stripped != "..."
     return proc.returncode
 
 
@@ -80,7 +82,7 @@ def main(argv):
     if which in ("all", "python"):
         status |= run_python(argv[2] if len(argv) > 2 and which == "python" else "test_*.py")
     if which in ("all", "js"):
-        status |= run_js()
+        status |= run_js(argv[2] if len(argv) > 2 and which == "js" else "*.test.js")
     print("\nRESULT: %s" % ("PASS" if status == 0 else "FAIL (exit %d)" % status))
     return status
 

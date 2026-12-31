@@ -81,6 +81,11 @@ test('host scenario: generate, baseline, change, review, AI context, references,
   assert.deepEqual(failed, [], 'failed checks');
   assert.equal(error, null);
   assert.ok(results.length >= 12, 'checks run: ' + results.length);
+  // the rule went all the way round: stated, failing, in the task, run, holding after the change. And so
+  // did what the person said would settle the request: said with it, in the task, all there at the end
+  const ruled = results.find((r) => /^a rule and what settles a request: stated on two calls/.test(r.name));
+  assert.ok(ruled && ruled.ok, JSON.stringify(ruled || null));
+  assert.equal(ruled.note, 'stated on two runs, fails -> asked with what will settle it, which is in the task -> holds after the change; the request is settled, and still open');
 
   // what reached the canvas is well-formed for the webview code
   const { Model, buildView } = require('../../media/view.js');
@@ -104,5 +109,7 @@ test('host scenario: generate, baseline, change, review, AI context, references,
     assert.ok(html.includes('/media/' + name), name);
     assert.ok(fs.existsSync(path.join(REPO, 'media', name)), name + ' exists');
   }
-  fs.rmSync(base, { recursive: true, force: true });
+  // a reload the scenario asked for last may still have its Python process in the folder: Windows
+  // refuses to remove a folder a process is working in, so try for a few seconds
+  fs.rmSync(base, { recursive: true, force: true, maxRetries: 30, retryDelay: 250 });
 });

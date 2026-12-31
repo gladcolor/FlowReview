@@ -11,7 +11,13 @@
     &flow=bundle|all|selection|off   how the data flow is drawn
     &level=1..4                      everything open down to that level
     &view=net|rows|outline
+    &read=behavior|code              what a step shows first: what it does, or its code
     &select=<label of a step>        that step selected
+    &changes=1                       the steps a change request changed, marked on the graph
+    &effect=1                        what a change did to the values, opened in the request (or effect=<request id>)
+    &compare=1                       the two runs the data holds a comparison of, side by side
+    &tab=overview|step|runs|records  the side panel turned to that tab
+    &rule=1                          with compare, select and tab=step: the form that states a rule on the step, open
     &fresh=1                         forget what this tab remembered
 
   It loads the same media/ files the extension ships and stands in for the
@@ -80,6 +86,7 @@
     }
     if (params.get('level')) over.level = Number(params.get('level')) || null;
     if (params.get('view')) over.layout = params.get('view');
+    if (params.get('read')) over.read = params.get('read');
     if (!Object.keys(over).length) return saved;
     // an asked-for level is the whole answer to what is open
     if ('level' in over) Object.assign(over, { expanded: [], collapsed: [], focus: null, trail: [] });
@@ -93,7 +100,37 @@
       setState(s) { store = s; try { sessionStorage.setItem('fr-preview-' + name, JSON.stringify(s)); } catch (e) { /* ignore */ } },
       postMessage(msg) {
         log.push(msg);
-        const ready = () => { if (data) { current = data; send(bundleMessage(data)); } };
+        const ready = () => {
+          if (!data) return;
+          current = data;
+          send(bundleMessage(data));
+          if (params.get('changes')) {
+            // "Show on the graph" of the first request that changed something
+            const reqs = data.bundle.requests || {};
+            const id = Object.keys(reqs).find((k) => reqs[k].since && reqs[k].since.steps.length);
+            if (id) setTimeout(() => send({ type: 'showChanges', id }), 60);
+          }
+          if (params.get('compare') && data.comparison) setTimeout(() => send({ type: 'comparison', comparison: data.comparison }), 60);
+          if (params.get('tab')) {
+            // after a comparison, which turns to the runs and to the first difference: the step that was asked for
+            const node = params.get('select') ? data.bundle.snapshot.nodes.find((n) => n.label === params.get('select')) : null;
+            let drafts = node && params.get('rule') ? { ['rule.' + node.id + '.open']: true } : null;
+            // keep=<run id>: the form that keeps that run as a scenario is open under it (with run=<the same>, the steps are offered)
+            if (params.get('keep')) drafts = Object.assign(drafts || {}, { ['sc.new:' + params.get('keep')]: true });
+            setTimeout(() => send({ type: 'reveal', nodeId: node ? node.id : null, tab: params.get('tab'), drafts, runId: params.get('run') || null }), 160);
+          }
+          if (params.get('effect')) {
+            // the list of steps whose values moved, opened as a reader would open it
+            const reqs = data.bundle.requests || {};
+            // effect=<request id> picks one; with select=<step label>, the request on that step; else the first that has something to show
+            const has = (k) => reqs[k].effect && !reqs[k].effect.missing;
+            const on = (k) => ((data.bundle.reviews.find((r) => r.id === k) || {}).target || {}).label || '';
+            const want = params.get('select');
+            const id = reqs[params.get('effect')] ? params.get('effect')
+              : (want && Object.keys(reqs).find((k) => has(k) && on(k).indexOf(want) === 0)) || Object.keys(reqs).find(has);
+            if (id) setTimeout(() => send({ type: 'showEffect', id }), 120);
+          }
+        };
         switch (msg.type) {
           case 'ready':
             fetch('preview-data/' + name + '.json?v=' + window.FR_STAMP).then((r) => r.json()).then((d) => { data = d; ready(); })

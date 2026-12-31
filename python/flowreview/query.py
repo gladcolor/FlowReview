@@ -6,7 +6,12 @@ says so explicitly instead of leaving a gap that could be read as "fine".
 
 from __future__ import annotations
 
-from . import diffing, reviews, runs
+import os
+from copy import copy
+from functools import lru_cache
+
+from . import changereq, checks, diffing, effect, files, reviews, rules, runs, scenarios
+from . import plan as plans
 from .codeversion import describe
 from .model import FlowReviewError
 
@@ -151,20 +156,35 @@ def node_detail(snapshot, node_id):
 
 
 def _runs_for_entry(store, entry_key):
+    versions = {h["graphVersion"] for h in store.entries().get(entry_key, {}).get("history", [])}
     return [r for r in store.list_runs()
             if (r.get("entry") or {}).get("key") in (None, entry_key)
-            or (r.get("link") or {}).get("graphVersion") in
-            {h["graphVersion"] for h in store.entries().get(entry_key, {}).get("history", [])}]
+            or (r.get("link") or {}).get("graphVersion") in versions]
 
 
-def observed_by_node(run_records, graph_version):
+def observed_by_node(run_records, graph_version, snapshot=None):
     out = {}
-    for rec in run_records:
+    # oldest first, so that the last run named for a step is the latest that saw it
+    for rec in sorted(run_records, key=lambda r: r.get("startedAt") or r.get("importedAt") or ""):
         if (rec.get("link") or {}).get("graphVersion") != graph_version:
             continue
-        for nid in runs.observed_nodes(rec):
+        for nid in runs.reached_nodes(rec, snapshot):
             out.setdefault(nid, []).append(rec["runId"])
     return out
+
+
+def request_evidence(records, snapshot):
+    """The observations and the evidence for missing steps, read once per run."""
+    observed, evidence = {}, {}
+    for rec in sorted(records, key=lambda r: r.get("startedAt") or r.get("importedAt") or ""):
+        if (rec.get("link") or {}).get("graphVersion") != snapshot["graphVersion"]:
+            continue
+        read = runs.EntryEvidence(rec, snapshot)
+        for nid in read.seen:
+            observed.setdefault(nid, []).append(rec["runId"])
+        if rec.get("status", "ok") == "ok":
+            evidence[rec["runId"]] = read
+    return observed, evidence
 
 
 def baseline_diff(store, entry_key, snapshot=None):
@@ -181,7 +201,7 @@ def baseline_diff(store, entry_key, snapshot=None):
     diff = diffing.diff_snapshots(old, snapshot)
     diff["baseline"] = base
     diff["verification"] = diffing.verification(
-        diff, observed_by_node(_runs_for_entry(store, entry_key), snapshot["graphVersion"]))
+        diff, observed_by_node(_runs_for_entry(store, entry_key), snapshot["graphVersion"], snapshot))
     return diff
 
 
@@ -218,8 +238,10 @@ def evidence(store, entry_key, node_id, graph_version=None):
                                        "not evidence for this version"))
     out["runs"] = {
         "provenance": "observed", "forThisVersion": observed, "otherVersions": elsewhere,
-        "state": ("observed" if any(o["state"] == "observed" for o in observed)
-                  else "not-executed" if any(o["state"] == "not-executed" for o in observed)
+        "state": ("observed" if any(o["state"] == "observed" and o.get("count") and not o.get("unproven")
+                                    for o in observed)
+                  else "not-executed" if observed and all(o["state"] == "not-executed" and not o.get("unproven")
+                                                          for o in observed)
                   else "unobserved"),
     }
     if out["runs"]["state"] == "unobserved":
@@ -300,6 +322,11 @@ def status(store, entry_key=None):
             "targetChangedSinceWritten": [_review_brief(r) for r in recs
                                           if r["link"].get("targetChanged")],
         }
+        item["checks"] = [{"id": c["id"], "title": c["title"], "node": c["node"]["id"], "state": c["state"]}
+                          for c in checks.for_entry(store, key)]
+        # the work that is asked for: what a new session, of a person or an assistant, picks up
+        item["requests"] = [r for r in changereq.listing(store, key)
+                            if r["state"] in changereq.OPEN_STATES]
         versions = {h["graphVersion"] for h in entry.get("history", [])}
         mine = [r for r in all_runs if (r.get("entry") or {}).get("key") == key
                 or (r.get("link") or {}).get("graphVersion") in versions]
@@ -338,8 +365,55 @@ def _reviews_on(store, entry_key, snapshot):
     return out
 
 
+def _bundle_reader(store):
+    """Share expensive JSON reads among the read-only queries of this bundle.
+
+    The next action must see new runs, stages and edits, even with the same
+    graph version. Keep no cache on the caller's store or across bundles.
+    """
+    reader = copy(store)
+    reader.index = lru_cache(maxsize=1)(store.index)
+    reader.load_snapshot = lru_cache(maxsize=8)(store.load_snapshot)
+    reader.list_runs = lru_cache(maxsize=1)(store.list_runs)
+
+    @lru_cache(maxsize=1)
+    def by_id():
+        return {r["runId"]: r for r in reader.list_runs()}
+
+    def load_run(rid):
+        if isinstance(rid, str) and rid in by_id():
+            return by_id()[rid]
+        return store.load_run(rid)
+
+    reader.load_run = load_run
+    return reader
+
+
+def _revision(store):
+    # Writers replace files atomically. Watch the directories where
+    # filenames vary, including a new run or a refreshed snapshot.
+    for name in ("index.json", "reviews.jsonl", "scenarios.json", "checks.json", "rules.json",
+                 "stages.json", "captions.json", "experiments.json", "runs", "snapshots", "discussions"):
+        try:
+            st = os.stat(store.path(name))
+        except OSError:
+            yield None
+        else:
+            yield st.st_ino, st.st_size, st.st_mtime_ns
+
+
 def bundle(store, entry_key, graph_version=None):
-    """Everything the canvas needs for one entry, in a single call."""
+    """Retry an overlapping save without holding a writer lock during analysis."""
+    for _ in range(3):
+        start = tuple(_revision(store))
+        result = _bundle(store, entry_key, graph_version)
+        if start == tuple(_revision(store)):
+            return result
+    raise FlowReviewError("store-busy", "the store kept changing while the flow was read")
+
+
+def _bundle(store, entry_key, graph_version):
+    store = _bundle_reader(store)
     entry_key = store.resolve_entry(entry_key)
     entry = store.entry(entry_key)
     version = graph_version or entry.get("current")
@@ -349,12 +423,13 @@ def bundle(store, entry_key, graph_version=None):
                               graphVersion=version)
     is_current = version == entry.get("current")
     all_runs = _runs_for_entry(store, entry_key)
+    mine = {r["runId"] for r in all_runs}
     run_list = []
     for rec in store.list_runs():
         head = runs.header(rec)
         head["applies"] = head["graphVersion"] == version or \
             (bool(head["graphVersion"]) and head["graphVersion"] in (snapshot.get("contains") or {}).values())
-        head["mine"] = rec in all_runs or (rec.get("link") or {}).get("state") == "unlinked"
+        head["mine"] = rec["runId"] in mine or (rec.get("link") or {}).get("state") == "unlinked"
         run_list.append(head)
     diff = baseline_diff(store, entry_key, snapshot) if is_current else None
     base = entry.get("baseline")
@@ -364,14 +439,56 @@ def bundle(store, entry_key, graph_version=None):
             diff = diffing.diff_snapshots(old, snapshot)
             diff["baseline"] = base
             diff["verification"] = diffing.verification(
-                diff, observed_by_node(all_runs, version))
-    return {
+                diff, observed_by_node(all_runs, version, snapshot))
+    recs = _reviews_on(store, entry_key, snapshot)
+    effects = {}
+    noted = {}
+    kept, held = checks.for_entry(store, entry_key), rules.listing(store, entry_key)
+    # what a request is seen in: not a check or a rule run again
+    asked_runs = runs.for_requests(store.list_runs())
+
+    def on_disk(manifest_id, since=None):
+        """What differs on disk from the files noted when a request was handed on."""
+        if (manifest_id, since) not in noted:
+            noted[(manifest_id, since)] = files.differ(
+                store.root, store.dir, files.load(store, manifest_id),
+                [f["path"] for f in snapshot.get("files") or ()], store.list_runs(), since=since)
+        return noted[(manifest_id, since)]
+
+    seen, evidence = request_evidence(asked_runs, snapshot)
+    recipes = scenarios.listing(store, entry_key)
+    spoiled = scenarios.damaged(store)
+    out = {
         "entry": entry, "graphVersion": version, "isCurrent": is_current,
         "isBaseline": bool(base) and base["graphVersion"] == version,
         "snapshot": snapshot, "diff": diff, "runs": run_list,
-        "reviews": _reviews_on(store, entry_key, snapshot),
+        "reviews": recs,
+        # where each change request stands, read off this graph and its runs
+        "requests": changereq.states(
+            recs, snapshot, seen, load=store.load_snapshot, traced=evidence,
+            failed={r["runId"] for r in asked_runs if r.get("status", "ok") != "ok"},
+            # and what the change did to the values, where a run from before and one from after are on record
+            effect=lambda rec: effect.for_request(store, rec, snapshot, all_runs, effects, recs),
+            # and what changed on disk beside the steps: of the project as it is, so of the current graph only
+            disk=on_disk if is_current else None,
+            # and where what the person said would settle each one stands. That is said of the
+            # program as it is and of the request's own entry: on an earlier graph, and on the
+            # graph of another entry that holds the step too, it is the same answer, not one
+            # put together from this graph's runs and the checks of another
+            plan=lambda rec, st: (plans.stand(store, rec, st, snapshot, all_runs, held, kept, recipes, spoiled)
+                                  if is_current and rec["entry"] == entry_key
+                                  else changereq.own_plan(store, rec, shown=version))),
         "experiments": [e for e in store.load_experiments() if e["entry"] == entry_key],
+        # behaviour a person accepted, kept to be run again
+        "checks": kept,
+        "rules": held,
+        "scenarios": recipes,
         "discussions": [d for d in store.load_discussions() if d["entry"] == entry_key],
         "versions": entry.get("history", [])[-30:],
         "codeVersionLabel": describe(snapshot.get("codeVersion")),
     }
+    if spoiled:
+        # records of scenarios.json that are not whole: not among the scenarios above, and
+        # said so that whoever shows the flow can say that something is not shown
+        out["scenariosDamaged"] = spoiled
+    return out

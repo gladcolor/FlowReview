@@ -2,19 +2,29 @@
  "schema": "flowreview.run/1",
  "runId": "r_demo_v1",
  "label": "v1 baseline: median from the training set",
- "graphVersion": "g_f5215bf502a6",
+ "call": {
+  "args": [],
+  "kwargs": {
+   "data_path": "data/measurements.csv",
+   "out_dir": "../outputs/v1"
+  }
+ },
+ "graphVersion": "g_dadd4bdeaf55",
  "entry": {
   "key": "run_analysis.py::main",
   "file": "run_analysis.py",
   "qualname": "main"
  },
  "codeVersion": {
-  "kind": "content",
+  "kind": "git",
   "contentDigest": "5745988e3315e498",
-  "files": 5
+  "files": 5,
+  "commit": "20b2505cd09f3e11b7fce1b6651e8fa8c304b7cf",
+  "branch": "main",
+  "dirty": false
  },
- "startedAt": "2026-11-25T23:51:27+00:00",
- "durationMs": 55.367,
+ "startedAt": "2026-12-12T14:25:25+00:00",
+ "durationMs": 76.996,
  "status": "ok",
  "inputs": {
   "data": {
@@ -50,13 +60,21 @@
    "count": 1,
    "firstSeq": 1,
    "doneSeq": 136,
-   "durationMs": 44.32,
+   "durationMs": 60.399,
    "outputs": {
     "<return>": {
      "type": "dict",
      "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.125, 'treated': 26.5}, 'effect': 4.375}",
      "len": 4,
-     "digest": "sha256:e063c3e00fefec9f4f01be4e4a3207e3"
+     "digest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:c884c508eb2768ad254cfce2bb90081c4915368badd61753d65b279418f42d93"
     }
    }
   },
@@ -66,13 +84,21 @@
    "count": 1,
    "firstSeq": 2,
    "doneSeq": 23,
-   "durationMs": 13.154,
+   "durationMs": 18.133,
    "outputs": {
     "rows": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'respon…",
      "len": 24,
-     "digest": "sha256:bfc8e1cd6f1ec3a630c9062a06d91038"
+     "digest": "sha256/2:fb11a7e59511fe8b8b7e277092edafb1"
+    }
+   },
+   "outputEvidence": {
+    "rows": {
+     "firstDigest": "sha256/2:fb11a7e59511fe8b8b7e277092edafb1",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:9eeb7798587a976f14d0fa3266727b03eb3b2b8433322cfc299d2dc1e38abf10"
     }
    }
   },
@@ -82,13 +108,21 @@
    "count": 1,
    "firstSeq": 3,
    "doneSeq": 22,
-   "durationMs": 12.832,
+   "durationMs": 17.777,
    "outputs": {
     "<return>": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'respon…",
      "len": 24,
-     "digest": "sha256:bfc8e1cd6f1ec3a630c9062a06d91038"
+     "digest": "sha256/2:fb11a7e59511fe8b8b7e277092edafb1"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:fb11a7e59511fe8b8b7e277092edafb1",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:9eeb7798587a976f14d0fa3266727b03eb3b2b8433322cfc299d2dc1e38abf10"
     }
    }
   },
@@ -104,7 +138,15 @@
      "type": "list",
      "repr": "[]",
      "len": 0,
-     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+     "digest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4"
+    }
+   },
+   "outputEvidence": {
+    "rows": {
+     "firstDigest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:8bb306d6f2e74caae9ad068098fc37b570baca6b53855d919aada3eee5b4c1bb"
     }
    }
   },
@@ -114,7 +156,7 @@
    "count": 2,
    "firstSeq": 6,
    "doneSeq": 7,
-   "durationMs": 0.455,
+   "durationMs": 0.533,
    "outputs": {
     "f": {
      "type": "_io.TextIOWrapper",
@@ -128,7 +170,17 @@
      "type": "_io.TextIOWrapper",
      "repr": "<_io.TextIOWrapper name='data/measurements.csv' mode='r' encoding='utf-8'>",
      "digest": null,
-     "note": "no stable digest for this type"
+     "note": "no stable digest for this type",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "f": {
+     "firstDigest": null,
+     "count": 0,
+     "missing": 2,
+     "digest": null,
+     "note": "2 of 2 executions had no value digest"
     }
    }
   },
@@ -138,13 +190,13 @@
    "count": 25,
    "firstSeq": 8,
    "doneSeq": 9,
-   "durationMs": 11.35,
+   "durationMs": 11.837,
    "outputs": {
     "raw": {
      "type": "dict",
      "repr": "{'id': '1', 'group': 'control', 'dose': '1.0', 'response': '12.0'}",
      "len": 4,
-     "digest": "sha256:01c63c0de699acb11ac54f5daa66ea51"
+     "digest": "sha256/2:0d6be1713845682e5784fc9e876a091b"
     }
    },
    "lastOutputs": {
@@ -152,10 +204,19 @@
      "type": "dict",
      "repr": "{'id': '3', 'group': 'control', 'dose': '1.5', 'response': ''}",
      "len": 4,
-     "digest": "sha256:6a052db8be707f94ca42cfdff75e7692"
+     "digest": "sha256/2:ea4fd70b89b4bb57716fb0ff04c5fb5f",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "raw": {
+     "firstDigest": "sha256/2:0d6be1713845682e5784fc9e876a091b",
+     "count": 25,
+     "missing": 0,
+     "digest": "sha256/2:0fbd3fb85de6a104af1197c98e00706d02388f158dedecf28b16faebbde62c60"
+    }
+   }
   },
   {
    "node": "n_364bf3a060",
@@ -163,13 +224,13 @@
    "count": 24,
    "firstSeq": 10,
    "doneSeq": 11,
-   "durationMs": 0.051,
+   "durationMs": 0.072,
    "outputs": {
     "row": {
      "type": "dict",
      "repr": "{'id': 1, 'group': 'control'}",
      "len": 2,
-     "digest": "sha256:766e5719f4efeae09749f0c4f984f7c9"
+     "digest": "sha256/2:5b06164b2cc331f8c35682b7512a1519"
     }
    },
    "lastOutputs": {
@@ -177,10 +238,19 @@
      "type": "dict",
      "repr": "{'id': 3, 'group': 'control'}",
      "len": 2,
-     "digest": "sha256:f95bb8180fb902a19a41b3aef8d66e8a"
+     "digest": "sha256/2:c4eca0f2b8c880a869eef539175222fd",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "row": {
+     "firstDigest": "sha256/2:5b06164b2cc331f8c35682b7512a1519",
+     "count": 24,
+     "missing": 0,
+     "digest": "sha256/2:614c13963ff3aaf71231bb8bd6308d1d94ef622b38dce9d78d9b3ad484f3d168"
+    }
+   }
   },
   {
    "node": "n_7c14d7bec5",
@@ -188,13 +258,13 @@
    "count": 72,
    "firstSeq": 12,
    "doneSeq": 13,
-   "durationMs": 0.056,
+   "durationMs": 0.087,
    "outputs": {
     "column": {
      "type": "str",
      "repr": "'dose'",
      "len": 4,
-     "digest": "sha256:20665fbdad794a291579fbffff994b0c"
+     "digest": "sha256/2:17f4feae632b6784159f7ef389be3861"
     }
    },
    "lastOutputs": {
@@ -202,10 +272,19 @@
      "type": "str",
      "repr": "'response'",
      "len": 8,
-     "digest": "sha256:9dcc111558f95933f3be909470e0aaf3"
+     "digest": "sha256/2:66291f89e5b64014b82012e11f2faec4",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "column": {
+     "firstDigest": "sha256/2:17f4feae632b6784159f7ef389be3861",
+     "count": 72,
+     "missing": 0,
+     "digest": "sha256/2:0c19ef1fc4d94eac2b7ec17bfb44f3b621764d1fa007500382ae7b7c1a5a63a4"
+    }
+   }
   },
   {
    "node": "n_1056ce7bbe",
@@ -213,13 +292,13 @@
    "count": 48,
    "firstSeq": 14,
    "doneSeq": 15,
-   "durationMs": 0.05,
+   "durationMs": 0.073,
    "outputs": {
     "text": {
      "type": "str",
      "repr": "'1.0'",
      "len": 3,
-     "digest": "sha256:3512857e0999bbc49b223ab089ac9627"
+     "digest": "sha256/2:6af3f94bba63fb3d7e7e8433d69eed15"
     }
    },
    "lastOutputs": {
@@ -227,10 +306,19 @@
      "type": "str",
      "repr": "'1.25'",
      "len": 4,
-     "digest": "sha256:18eabd869e5312ac8f45d31052d6b6a7"
+     "digest": "sha256/2:71fe2da918753d262e71f24c91c054c0",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "text": {
+     "firstDigest": "sha256/2:6af3f94bba63fb3d7e7e8433d69eed15",
+     "count": 48,
+     "missing": 0,
+     "digest": "sha256/2:14c1ceadaa0bf5bbf7a300db5cf65e3413459b5da2678c9730d01b22a42e237a"
+    }
+   }
   },
   {
    "node": "n_99cccecc32",
@@ -238,13 +326,13 @@
    "count": 48,
    "firstSeq": 16,
    "doneSeq": 17,
-   "durationMs": 0.057,
+   "durationMs": 0.083,
    "outputs": {
     "row": {
      "type": "dict",
      "repr": "{'id': 1, 'group': 'control', 'dose': 1.0}",
      "len": 3,
-     "digest": "sha256:0a1b3f2c372a3a64a6ff49d2a00b4c1a"
+     "digest": "sha256/2:e5eff9e66d46b006083a915a12ed8996"
     }
    },
    "lastOutputs": {
@@ -252,10 +340,19 @@
      "type": "dict",
      "repr": "{'id': 2, 'group': 'treated', 'dose': 1.25}",
      "len": 3,
-     "digest": "sha256:81dd5969119db2a01bba62edc1cb0ed3"
+     "digest": "sha256/2:b9c3e37c9a1f05ad5455e3a89c8cf67b",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "row": {
+     "firstDigest": "sha256/2:e5eff9e66d46b006083a915a12ed8996",
+     "count": 48,
+     "missing": 0,
+     "digest": "sha256/2:d24b17ade19e8890d431347de67e1c644e4fc065646c969b662f8597ba62b25b"
+    }
+   }
   },
   {
    "node": "n_3ecdf1877a",
@@ -263,13 +360,13 @@
    "count": 24,
    "firstSeq": 18,
    "doneSeq": 19,
-   "durationMs": 0.021,
+   "durationMs": 0.034,
    "outputs": {
     "rows": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}]",
      "len": 1,
-     "digest": "sha256:8d60cadd2f08119d517a791a77641d1c"
+     "digest": "sha256/2:1b658c1af6d8695850946dfcdf3d9900"
     }
    },
    "lastOutputs": {
@@ -277,10 +374,19 @@
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}]",
      "len": 3,
-     "digest": "sha256:bbb705aa8f6a4cde842b80701e9a6de5"
+     "digest": "sha256/2:3782e026ecdae0301272da12fa07c7fb",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "rows": {
+     "firstDigest": "sha256/2:1b658c1af6d8695850946dfcdf3d9900",
+     "count": 24,
+     "missing": 0,
+     "digest": "sha256/2:d3a359c7e580ce8f444efe63da56d730703183f5f786135df9128a6465636117"
+    }
+   }
   },
   {
    "node": "n_cf14fe15f1",
@@ -288,13 +394,21 @@
    "count": 1,
    "firstSeq": 20,
    "doneSeq": 21,
-   "durationMs": 0.003,
+   "durationMs": 0.002,
    "outputs": {
     "<return>": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'respon…",
      "len": 24,
-     "digest": "sha256:bfc8e1cd6f1ec3a630c9062a06d91038"
+     "digest": "sha256/2:fb11a7e59511fe8b8b7e277092edafb1"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:fb11a7e59511fe8b8b7e277092edafb1",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:9eeb7798587a976f14d0fa3266727b03eb3b2b8433322cfc299d2dc1e38abf10"
     }
    }
   },
@@ -304,19 +418,33 @@
    "count": 1,
    "firstSeq": 24,
    "doneSeq": 39,
-   "durationMs": 0.91,
+   "durationMs": 2.98,
    "outputs": {
     "train": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
      "len": 16,
-     "digest": "sha256:177b317e66010fdc99955be3c02e7250"
+     "digest": "sha256/2:371f0a6f7f330fd9afad189febe94b20"
     },
     "test": {
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': None}, {'id': 8, 'group': 'treated', 'dose': None, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'respo…",
      "len": 8,
-     "digest": "sha256:35e99919cf71853b6abd90e8c1accda8"
+     "digest": "sha256/2:884b13283a8d80381bf45b888eaddc85"
+    }
+   },
+   "outputEvidence": {
+    "train": {
+     "firstDigest": "sha256/2:371f0a6f7f330fd9afad189febe94b20",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:fcd519204ee32a0b75bd44b68c86b39a0b8666edd109e98affa0ab6084ec7803"
+    },
+    "test": {
+     "firstDigest": "sha256/2:884b13283a8d80381bf45b888eaddc85",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:47730e57640e51a146223f48e2b72927304566113f67c737330ef741b251a594"
     }
    }
   },
@@ -326,13 +454,21 @@
    "count": 1,
    "firstSeq": 25,
    "doneSeq": 38,
-   "durationMs": 0.518,
+   "durationMs": 2.474,
    "outputs": {
     "<return>": {
      "type": "tuple",
      "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
      "len": 2,
-     "digest": "sha256:eec0804a212d86d1422ec19dfcaec183"
+     "digest": "sha256/2:e542bfd26da7046b8d7cf2d8c5560d6d"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:e542bfd26da7046b8d7cf2d8c5560d6d",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:820fd906b5745ee68ad9d8be10fca7be14e9fb2936ca46cd116d7896bd155b56"
     }
    }
   },
@@ -342,19 +478,33 @@
    "count": 1,
    "firstSeq": 26,
    "doneSeq": 27,
-   "durationMs": 0.001,
+   "durationMs": 0.002,
    "outputs": {
     "train": {
      "type": "list",
      "repr": "[]",
      "len": 0,
-     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+     "digest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4"
     },
     "test": {
      "type": "list",
      "repr": "[]",
      "len": 0,
-     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+     "digest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4"
+    }
+   },
+   "outputEvidence": {
+    "train": {
+     "firstDigest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:8bb306d6f2e74caae9ad068098fc37b570baca6b53855d919aada3eee5b4c1bb"
+    },
+    "test": {
+     "firstDigest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:8bb306d6f2e74caae9ad068098fc37b570baca6b53855d919aada3eee5b4c1bb"
     }
    }
   },
@@ -364,34 +514,50 @@
    "count": 25,
    "firstSeq": 28,
    "doneSeq": 29,
-   "durationMs": 0.022,
+   "durationMs": 0.039,
    "outputs": {
     "index": {
      "type": "int",
      "repr": "0",
-     "digest": "sha256:aa63c0ef247fa516c2620ee094ae8feb"
+     "digest": "sha256/2:aa63c0ef247fa516c2620ee094ae8feb"
     },
     "row": {
      "type": "dict",
      "repr": "{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}",
      "len": 4,
-     "digest": "sha256:6fa520accb55c720da5e00c201c6990a"
+     "digest": "sha256/2:18b742b7ff4311461ac0b9225f9d807a"
     }
    },
    "lastOutputs": {
     "index": {
      "type": "int",
      "repr": "2",
-     "digest": "sha256:7ac29efe6979ab4c1f424f2d2719cec0"
+     "digest": "sha256/2:7ac29efe6979ab4c1f424f2d2719cec0",
+     "execution": 3
     },
     "row": {
      "type": "dict",
      "repr": "{'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}",
      "len": 4,
-     "digest": "sha256:d18e7be2e2dbb0230408e094a8f42e96"
+     "digest": "sha256/2:d28623c9cce914901128b93065bec992",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "index": {
+     "firstDigest": "sha256/2:aa63c0ef247fa516c2620ee094ae8feb",
+     "count": 25,
+     "missing": 0,
+     "digest": "sha256/2:ca9dfd62c3e48a819db1ef16db04c0a1231cfba2737ad7f501b8444a0f6df126"
+    },
+    "row": {
+     "firstDigest": "sha256/2:18b742b7ff4311461ac0b9225f9d807a",
+     "count": 25,
+     "missing": 0,
+     "digest": "sha256/2:a608df02ee7db82ca6c579c9c080696defbe247b0e3f9394f446465043bcbd19"
+    }
+   }
   },
   {
    "node": "n_6c203407f7",
@@ -399,10 +565,10 @@
    "count": 24,
    "firstSeq": 30,
    "doneSeq": 31,
-   "durationMs": 0.018,
+   "durationMs": 0.034,
    "outputs": {},
-   "lastOutputs": {},
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {}
   },
   {
    "node": "n_9197ff6b67",
@@ -411,8 +577,9 @@
    "count": 16,
    "firstSeq": 32,
    "doneSeq": 33,
-   "durationMs": 0.013,
-   "outputs": {}
+   "durationMs": 0.017,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_fceafff478",
@@ -420,13 +587,13 @@
    "count": 16,
    "firstSeq": 32,
    "doneSeq": 33,
-   "durationMs": 0.013,
+   "durationMs": 0.017,
    "outputs": {
     "train": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}]",
      "len": 1,
-     "digest": "sha256:8d60cadd2f08119d517a791a77641d1c"
+     "digest": "sha256/2:1b658c1af6d8695850946dfcdf3d9900"
     }
    },
    "lastOutputs": {
@@ -434,10 +601,19 @@
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}]",
      "len": 3,
-     "digest": "sha256:a0531e9cc1c1483b333b7a1d1d5ec471"
+     "digest": "sha256/2:712b36bb138fdd7b0ea58261d1dad951",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "train": {
+     "firstDigest": "sha256/2:1b658c1af6d8695850946dfcdf3d9900",
+     "count": 16,
+     "missing": 0,
+     "digest": "sha256/2:d4dbad71e10f11d0991905f4032d0caa324db16179b0f68dad34b2b4eb48f2b6"
+    }
+   }
   },
   {
    "node": "n_87519795fd",
@@ -446,8 +622,9 @@
    "count": 8,
    "firstSeq": 34,
    "doneSeq": 35,
-   "durationMs": 0.006,
-   "outputs": {}
+   "durationMs": 0.008,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_75aa9b54e5",
@@ -455,13 +632,13 @@
    "count": 8,
    "firstSeq": 34,
    "doneSeq": 35,
-   "durationMs": 0.006,
+   "durationMs": 0.008,
    "outputs": {
     "test": {
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}]",
      "len": 1,
-     "digest": "sha256:d1a09b253ae672df8b97038bebf7397e"
+     "digest": "sha256/2:ad5e20a9a4abca47c24a9186bd2ce30f"
     }
    },
    "lastOutputs": {
@@ -469,10 +646,19 @@
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': None}, {'id': 8, 'group': 'treated', 'dose': None, 'response': 32.0}]",
      "len": 3,
-     "digest": "sha256:1dff712f4b0d77c6dbc813e43e5510e2"
+     "digest": "sha256/2:e6909169ad4de711b66b358df9191cd3",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "test": {
+     "firstDigest": "sha256/2:ad5e20a9a4abca47c24a9186bd2ce30f",
+     "count": 8,
+     "missing": 0,
+     "digest": "sha256/2:acb1306e5dfd3e364174f5f2814b8e84fb226efcaeda51da9d49f10c73b796fb"
+    }
+   }
   },
   {
    "node": "n_b1a2652674",
@@ -480,13 +666,21 @@
    "count": 1,
    "firstSeq": 36,
    "doneSeq": 37,
-   "durationMs": 0.001,
+   "durationMs": 0.003,
    "outputs": {
     "<return>": {
      "type": "tuple",
      "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': None}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
      "len": 2,
-     "digest": "sha256:eec0804a212d86d1422ec19dfcaec183"
+     "digest": "sha256/2:e542bfd26da7046b8d7cf2d8c5560d6d"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:e542bfd26da7046b8d7cf2d8c5560d6d",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:820fd906b5745ee68ad9d8be10fca7be14e9fb2936ca46cd116d7896bd155b56"
     }
    }
   },
@@ -496,25 +690,45 @@
    "count": 1,
    "firstSeq": 40,
    "doneSeq": 79,
-   "durationMs": 2.603,
+   "durationMs": 6.811,
    "outputs": {
     "train_filled": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
      "len": 16,
-     "digest": "sha256:f3d64111553bf7661ea47034ae56a502"
+     "digest": "sha256/2:2201df1425e921d70b433b680ff8de64"
     },
     "test_filled": {
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 20.1}, {'id': 8, 'group': 'treated', 'dose': 2.0, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'respon…",
      "len": 8,
-     "digest": "sha256:a192a86ea42015519ab46c20a1685e2f"
+     "digest": "sha256/2:ffe92f6521bea6d5be9f0506aee9f3bc"
     },
     "medians": {
      "type": "dict",
      "repr": "{'dose': 2.0, 'response': 20.1}",
      "len": 2,
-     "digest": "sha256:d79c2cbd6648185e65414a1ed3b89ce2"
+     "digest": "sha256/2:bb24f9cfce8daf4ad48d8ff6ab59290e"
+    }
+   },
+   "outputEvidence": {
+    "train_filled": {
+     "firstDigest": "sha256/2:2201df1425e921d70b433b680ff8de64",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:4c247402f88fa2af2ded8e15d55333b3cd541189a40d473879682467f28a6720"
+    },
+    "test_filled": {
+     "firstDigest": "sha256/2:ffe92f6521bea6d5be9f0506aee9f3bc",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:fc419c679d7bdce6e075571d42f060bef379f3716a639623eaf8bcd136c12c4e"
+    },
+    "medians": {
+     "firstDigest": "sha256/2:bb24f9cfce8daf4ad48d8ff6ab59290e",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:8bade89113e604fb7d6b13f7a5573ad30b186e6bb78f70be618e8ca9be408242"
     }
    }
   },
@@ -524,13 +738,21 @@
    "count": 1,
    "firstSeq": 41,
    "doneSeq": 78,
-   "durationMs": 2.28,
+   "durationMs": 6.172,
    "outputs": {
     "<return>": {
      "type": "tuple",
      "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
      "len": 3,
-     "digest": "sha256:e36ae06822a1c9127d42d888b418df21"
+     "digest": "sha256/2:feba6fe8d72380de88b79196bf5868da"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:feba6fe8d72380de88b79196bf5868da",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:a254ca5eebcd42b846154a92fa769ca4a04623247a0e298f918fa4257e39c42c"
     }
    }
   },
@@ -540,13 +762,21 @@
    "count": 1,
    "firstSeq": 42,
    "doneSeq": 43,
-   "durationMs": 0.001,
+   "durationMs": 0.002,
    "outputs": {
     "medians": {
      "type": "dict",
      "repr": "{}",
      "len": 0,
-     "digest": "sha256:44136fa355b3678a1146ad16f7e8649e"
+     "digest": "sha256/2:44136fa355b3678a1146ad16f7e8649e"
+    }
+   },
+   "outputEvidence": {
+    "medians": {
+     "firstDigest": "sha256/2:44136fa355b3678a1146ad16f7e8649e",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:17f2f5b372fbbc0e708d029577769e2d37239bd572333b5ba40caa30a6f0e6d3"
     }
    }
   },
@@ -556,13 +786,13 @@
    "count": 3,
    "firstSeq": 44,
    "doneSeq": 45,
-   "durationMs": 0.006,
+   "durationMs": 0.009,
    "outputs": {
     "column": {
      "type": "str",
      "repr": "'dose'",
      "len": 4,
-     "digest": "sha256:20665fbdad794a291579fbffff994b0c"
+     "digest": "sha256/2:17f4feae632b6784159f7ef389be3861"
     }
    },
    "lastOutputs": {
@@ -570,7 +800,16 @@
      "type": "str",
      "repr": "'response'",
      "len": 8,
-     "digest": "sha256:9dcc111558f95933f3be909470e0aaf3"
+     "digest": "sha256/2:66291f89e5b64014b82012e11f2faec4",
+     "execution": 3
+    }
+   },
+   "outputEvidence": {
+    "column": {
+     "firstDigest": "sha256/2:17f4feae632b6784159f7ef389be3861",
+     "count": 3,
+     "missing": 0,
+     "digest": "sha256/2:6c0e9cdca3fc46b8e57f19e43ac7c677639d3b3f9edfb932dd900dea5f4a2b29"
     }
    }
   },
@@ -580,13 +819,13 @@
    "count": 2,
    "firstSeq": 46,
    "doneSeq": 53,
-   "durationMs": 0.689,
+   "durationMs": 1.097,
    "outputs": {
     "medians": {
      "type": "dict",
      "repr": "{'dose': 2.0}",
      "len": 1,
-     "digest": "sha256:4acd6f91b086b001a41e349d400b8df6"
+     "digest": "sha256/2:780311bc9f6d43efff89f9194b5fbebd"
     }
    },
    "lastOutputs": {
@@ -594,7 +833,16 @@
      "type": "dict",
      "repr": "{'dose': 2.0, 'response': 20.1}",
      "len": 2,
-     "digest": "sha256:d79c2cbd6648185e65414a1ed3b89ce2"
+     "digest": "sha256/2:bb24f9cfce8daf4ad48d8ff6ab59290e",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "medians": {
+     "firstDigest": "sha256/2:780311bc9f6d43efff89f9194b5fbebd",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:823b1003b82073de7066002ef3608bbcb411b295228b28053ae8c7b3b429f9f9"
     }
    }
   },
@@ -604,19 +852,28 @@
    "count": 2,
    "firstSeq": 47,
    "doneSeq": 52,
-   "durationMs": 0.443,
+   "durationMs": 0.737,
    "outputs": {
     "<return>": {
      "type": "float",
      "repr": "2.0",
-     "digest": "sha256:f0812edcafe053d6c7b5a05015f3944d"
+     "digest": "sha256/2:f0812edcafe053d6c7b5a05015f3944d"
     }
    },
    "lastOutputs": {
     "<return>": {
      "type": "float",
      "repr": "20.1",
-     "digest": "sha256:faf5838a916ff8c375ac884dc92cb75e"
+     "digest": "sha256/2:faf5838a916ff8c375ac884dc92cb75e",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:f0812edcafe053d6c7b5a05015f3944d",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:971887c9af494c5f1d8a3abb5eb90f3c074fd015cbfecbd7cf6a3d5c4efcda29"
     }
    }
   },
@@ -626,13 +883,13 @@
    "count": 2,
    "firstSeq": 48,
    "doneSeq": 49,
-   "durationMs": 0.014,
+   "durationMs": 0.043,
    "outputs": {
     "observed": {
      "type": "list",
      "repr": "[1.0, 1.5, 1.75, 2.25, 2.5, 1.0, 1.25, 2.0, 2.5, 2.75, 1.25, 1.5, 2.0, 2.25, 2.75]",
      "len": 15,
-     "digest": "sha256:315c144169034e9569c47df9cedaedd0"
+     "digest": "sha256/2:315c144169034e9569c47df9cedaedd0"
     }
    },
    "lastOutputs": {
@@ -640,7 +897,16 @@
      "type": "list",
      "repr": "[12.0, 27.5, 20.3, 20.1, 12.9, 18.5, 18.3, 21.0, 26.6, 16.5, 19.2, 22.1, 24.8]",
      "len": 13,
-     "digest": "sha256:e0fae7086569594723c29f476696ef56"
+     "digest": "sha256/2:e0fae7086569594723c29f476696ef56",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "observed": {
+     "firstDigest": "sha256/2:315c144169034e9569c47df9cedaedd0",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:d22bc0493135bc874cbcaf55bc6c0e415e8a63122930c3f22f0e4ce22997c21c"
     }
    }
   },
@@ -650,19 +916,28 @@
    "count": 2,
    "firstSeq": 50,
    "doneSeq": 51,
-   "durationMs": 0.34,
+   "durationMs": 0.513,
    "outputs": {
     "<return>": {
      "type": "float",
      "repr": "2.0",
-     "digest": "sha256:f0812edcafe053d6c7b5a05015f3944d"
+     "digest": "sha256/2:f0812edcafe053d6c7b5a05015f3944d"
     }
    },
    "lastOutputs": {
     "<return>": {
      "type": "float",
      "repr": "20.1",
-     "digest": "sha256:faf5838a916ff8c375ac884dc92cb75e"
+     "digest": "sha256/2:faf5838a916ff8c375ac884dc92cb75e",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:f0812edcafe053d6c7b5a05015f3944d",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:971887c9af494c5f1d8a3abb5eb90f3c074fd015cbfecbd7cf6a3d5c4efcda29"
     }
    }
   },
@@ -672,13 +947,21 @@
    "count": 1,
    "firstSeq": 54,
    "doneSeq": 73,
-   "durationMs": 0.774,
+   "durationMs": 3.101,
    "outputs": {
     "train_filled": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
      "len": 16,
-     "digest": "sha256:f3d64111553bf7661ea47034ae56a502"
+     "digest": "sha256/2:2201df1425e921d70b433b680ff8de64"
+    }
+   },
+   "outputEvidence": {
+    "train_filled": {
+     "firstDigest": "sha256/2:2201df1425e921d70b433b680ff8de64",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:4c247402f88fa2af2ded8e15d55333b3cd541189a40d473879682467f28a6720"
     }
    }
   },
@@ -688,13 +971,13 @@
    "count": 2,
    "firstSeq": 55,
    "doneSeq": 72,
-   "durationMs": 0.717,
+   "durationMs": 3.829,
    "outputs": {
     "<return>": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
      "len": 16,
-     "digest": "sha256:f3d64111553bf7661ea47034ae56a502"
+     "digest": "sha256/2:2201df1425e921d70b433b680ff8de64"
     }
    },
    "lastOutputs": {
@@ -702,7 +985,16 @@
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 20.1}, {'id': 8, 'group': 'treated', 'dose': 2.0, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'respon…",
      "len": 8,
-     "digest": "sha256:a192a86ea42015519ab46c20a1685e2f"
+     "digest": "sha256/2:ffe92f6521bea6d5be9f0506aee9f3bc",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:2201df1425e921d70b433b680ff8de64",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:693a805a11fb815cf3298ef51e08fc3a3300199788c1417b0f1d64177085ff95"
     }
    }
   },
@@ -712,13 +1004,13 @@
    "count": 2,
    "firstSeq": 56,
    "doneSeq": 57,
-   "durationMs": 0.002,
+   "durationMs": 0.003,
    "outputs": {
     "filled": {
      "type": "list",
      "repr": "[]",
      "len": 0,
-     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+     "digest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4"
     }
    },
    "lastOutputs": {
@@ -726,7 +1018,16 @@
      "type": "list",
      "repr": "[]",
      "len": 0,
-     "digest": "sha256:195f2f042645d7ad1d9c39496d87b7b4"
+     "digest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "filled": {
+     "firstDigest": "sha256/2:195f2f042645d7ad1d9c39496d87b7b4",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:49fee8775dceea09c49aa82428863ec4a9b1727e6c26d3a1b105b7eb7fa4f3f9"
     }
    }
   },
@@ -736,13 +1037,13 @@
    "count": 26,
    "firstSeq": 58,
    "doneSeq": 59,
-   "durationMs": 0.019,
+   "durationMs": 0.042,
    "outputs": {
     "row": {
      "type": "dict",
      "repr": "{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}",
      "len": 4,
-     "digest": "sha256:6fa520accb55c720da5e00c201c6990a"
+     "digest": "sha256/2:18b742b7ff4311461ac0b9225f9d807a"
     }
    },
    "lastOutputs": {
@@ -750,10 +1051,19 @@
      "type": "dict",
      "repr": "{'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}",
      "len": 4,
-     "digest": "sha256:e0ad8eb535bb444d4493b10413010929"
+     "digest": "sha256/2:c85ff432a8234da7ccdf1235a7e4f5ca",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "row": {
+     "firstDigest": "sha256/2:18b742b7ff4311461ac0b9225f9d807a",
+     "count": 26,
+     "missing": 0,
+     "digest": "sha256/2:eb927dc4296fc0448166c51cbb9128f0637492bef3b12651d04bd81d471d8dc9"
+    }
+   }
   },
   {
    "node": "n_3c93bb8536",
@@ -761,13 +1071,13 @@
    "count": 24,
    "firstSeq": 60,
    "doneSeq": 61,
-   "durationMs": 0.021,
+   "durationMs": 0.043,
    "outputs": {
     "new": {
      "type": "dict",
      "repr": "{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}",
      "len": 4,
-     "digest": "sha256:6fa520accb55c720da5e00c201c6990a"
+     "digest": "sha256/2:18b742b7ff4311461ac0b9225f9d807a"
     }
    },
    "lastOutputs": {
@@ -775,10 +1085,19 @@
      "type": "dict",
      "repr": "{'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}",
      "len": 4,
-     "digest": "sha256:e0ad8eb535bb444d4493b10413010929"
+     "digest": "sha256/2:c85ff432a8234da7ccdf1235a7e4f5ca",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "new": {
+     "firstDigest": "sha256/2:18b742b7ff4311461ac0b9225f9d807a",
+     "count": 24,
+     "missing": 0,
+     "digest": "sha256/2:fc9df98c63a0ce975760bae50c9de1dde4a5fbf9c81ed003b4a85d472b02e0c9"
+    }
+   }
   },
   {
    "node": "n_616027bbc8",
@@ -786,18 +1105,18 @@
    "count": 72,
    "firstSeq": 62,
    "doneSeq": 63,
-   "durationMs": 0.054,
+   "durationMs": 0.09,
    "outputs": {
     "column": {
      "type": "str",
      "repr": "'dose'",
      "len": 4,
-     "digest": "sha256:20665fbdad794a291579fbffff994b0c"
+     "digest": "sha256/2:17f4feae632b6784159f7ef389be3861"
     },
     "value": {
      "type": "float",
      "repr": "2.0",
-     "digest": "sha256:f0812edcafe053d6c7b5a05015f3944d"
+     "digest": "sha256/2:f0812edcafe053d6c7b5a05015f3944d"
     }
    },
    "lastOutputs": {
@@ -805,15 +1124,31 @@
      "type": "str",
      "repr": "'response'",
      "len": 8,
-     "digest": "sha256:9dcc111558f95933f3be909470e0aaf3"
+     "digest": "sha256/2:66291f89e5b64014b82012e11f2faec4",
+     "execution": 3
     },
     "value": {
      "type": "float",
      "repr": "20.1",
-     "digest": "sha256:faf5838a916ff8c375ac884dc92cb75e"
+     "digest": "sha256/2:faf5838a916ff8c375ac884dc92cb75e",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "column": {
+     "firstDigest": "sha256/2:17f4feae632b6784159f7ef389be3861",
+     "count": 72,
+     "missing": 0,
+     "digest": "sha256/2:0c19ef1fc4d94eac2b7ec17bfb44f3b621764d1fa007500382ae7b7c1a5a63a4"
+    },
+    "value": {
+     "firstDigest": "sha256/2:f0812edcafe053d6c7b5a05015f3944d",
+     "count": 72,
+     "missing": 0,
+     "digest": "sha256/2:cfd5ae35c1437c2fe76179bcf62e984d388acd26a90c7875c8b518f316676e8d"
+    }
+   }
   },
   {
    "node": "n_d19365d47b",
@@ -821,10 +1156,10 @@
    "count": 48,
    "firstSeq": 64,
    "doneSeq": 65,
-   "durationMs": 0.03,
+   "durationMs": 0.058,
    "outputs": {},
-   "lastOutputs": {},
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {}
   },
   {
    "node": "n_75994f9960",
@@ -832,13 +1167,13 @@
    "count": 24,
    "firstSeq": 66,
    "doneSeq": 67,
-   "durationMs": 0.018,
+   "durationMs": 0.033,
    "outputs": {
     "filled": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}]",
      "len": 1,
-     "digest": "sha256:8d60cadd2f08119d517a791a77641d1c"
+     "digest": "sha256/2:1b658c1af6d8695850946dfcdf3d9900"
     }
    },
    "lastOutputs": {
@@ -846,10 +1181,19 @@
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}]",
      "len": 3,
-     "digest": "sha256:1004cd37acc75f9364ae9af49babdde2"
+     "digest": "sha256/2:0d1783fa20afae4aaa85d6fe8e00f1e2",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "filled": {
+     "firstDigest": "sha256/2:1b658c1af6d8695850946dfcdf3d9900",
+     "count": 24,
+     "missing": 0,
+     "digest": "sha256/2:4dfb6b44a1e846abfdcf22158301b911a8ad578b96c34c2231e352310d473092"
+    }
+   }
   },
   {
    "node": "n_728553ff5c",
@@ -858,8 +1202,9 @@
    "count": 8,
    "firstSeq": 68,
    "doneSeq": 69,
-   "durationMs": 0.005,
-   "outputs": {}
+   "durationMs": 0.007,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_c54b63e0e1",
@@ -867,13 +1212,13 @@
    "count": 8,
    "firstSeq": 68,
    "doneSeq": 69,
-   "durationMs": 0.005,
+   "durationMs": 0.007,
    "outputs": {
     "new": {
      "type": "dict",
      "repr": "{'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}",
      "len": 4,
-     "digest": "sha256:6701eb2f27ec04808dfb4a4cae85621e"
+     "digest": "sha256/2:7ae3760be5120ed10909b76204e3895a"
     }
    },
    "lastOutputs": {
@@ -881,10 +1226,19 @@
      "type": "dict",
      "repr": "{'id': 12, 'group': 'treated', 'dose': 2.0, 'response': 18.5}",
      "len": 4,
-     "digest": "sha256:a19cec0a212b20fb9aad61ea01f93e5e"
+     "digest": "sha256/2:55f8d8ce537744584d2d291d2bede552",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "new": {
+     "firstDigest": "sha256/2:7ae3760be5120ed10909b76204e3895a",
+     "count": 8,
+     "missing": 0,
+     "digest": "sha256/2:b6ac1b4bc2ab7fc96e242e2c3d5aa893fe8d6109cb65d2118db9261905ed4e32"
+    }
+   }
   },
   {
    "node": "n_06794815c5",
@@ -892,13 +1246,13 @@
    "count": 2,
    "firstSeq": 70,
    "doneSeq": 71,
-   "durationMs": 0.002,
+   "durationMs": 0.003,
    "outputs": {
     "<return>": {
      "type": "list",
      "repr": "[{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respon…",
      "len": 16,
-     "digest": "sha256:f3d64111553bf7661ea47034ae56a502"
+     "digest": "sha256/2:2201df1425e921d70b433b680ff8de64"
     }
    },
    "lastOutputs": {
@@ -906,7 +1260,16 @@
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 20.1}, {'id': 8, 'group': 'treated', 'dose': 2.0, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'respon…",
      "len": 8,
-     "digest": "sha256:a192a86ea42015519ab46c20a1685e2f"
+     "digest": "sha256/2:ffe92f6521bea6d5be9f0506aee9f3bc",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:2201df1425e921d70b433b680ff8de64",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:693a805a11fb815cf3298ef51e08fc3a3300199788c1417b0f1d64177085ff95"
     }
    }
   },
@@ -916,13 +1279,21 @@
    "count": 1,
    "firstSeq": 74,
    "doneSeq": 75,
-   "durationMs": 0.364,
+   "durationMs": 1.307,
    "outputs": {
     "test_filled": {
      "type": "list",
      "repr": "[{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}, {'id': 5, 'group': 'control', 'dose': 2.0, 'response': 20.1}, {'id': 8, 'group': 'treated', 'dose': 2.0, 'response': 32.0}, {'id': 11, 'group': 'control', 'dose': 1.5, 'respon…",
      "len": 8,
-     "digest": "sha256:a192a86ea42015519ab46c20a1685e2f"
+     "digest": "sha256/2:ffe92f6521bea6d5be9f0506aee9f3bc"
+    }
+   },
+   "outputEvidence": {
+    "test_filled": {
+     "firstDigest": "sha256/2:ffe92f6521bea6d5be9f0506aee9f3bc",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:fc419c679d7bdce6e075571d42f060bef379f3716a639623eaf8bcd136c12c4e"
     }
    }
   },
@@ -938,7 +1309,15 @@
      "type": "tuple",
      "repr": "([{'id': 1, 'group': 'control', 'dose': 1.0, 'response': 12.0}, {'id': 3, 'group': 'control', 'dose': 1.5, 'response': 20.1}, {'id': 4, 'group': 'treated', 'dose': 1.75, 'response': 27.5}, {'id': 6, 'group': 'treated', 'dose': 2.25, 'respo…",
      "len": 3,
-     "digest": "sha256:e36ae06822a1c9127d42d888b418df21"
+     "digest": "sha256/2:feba6fe8d72380de88b79196bf5868da"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:feba6fe8d72380de88b79196bf5868da",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:a254ca5eebcd42b846154a92fa769ca4a04623247a0e298f918fa4257e39c42c"
     }
    }
   },
@@ -948,13 +1327,21 @@
    "count": 1,
    "firstSeq": 80,
    "doneSeq": 103,
-   "durationMs": 0.544,
+   "durationMs": 1.29,
    "outputs": {
     "result": {
      "type": "dict",
      "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.125, 'treated': 26.5}, 'effect': 4.375}",
      "len": 4,
-     "digest": "sha256:e063c3e00fefec9f4f01be4e4a3207e3"
+     "digest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9"
+    }
+   },
+   "outputEvidence": {
+    "result": {
+     "firstDigest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:c884c508eb2768ad254cfce2bb90081c4915368badd61753d65b279418f42d93"
     }
    }
   },
@@ -964,13 +1351,21 @@
    "count": 1,
    "firstSeq": 81,
    "doneSeq": 102,
-   "durationMs": 0.386,
+   "durationMs": 0.878,
    "outputs": {
     "<return>": {
      "type": "dict",
      "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.125, 'treated': 26.5}, 'effect': 4.375}",
      "len": 4,
-     "digest": "sha256:e063c3e00fefec9f4f01be4e4a3207e3"
+     "digest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:c884c508eb2768ad254cfce2bb90081c4915368badd61753d65b279418f42d93"
     }
    }
   },
@@ -980,13 +1375,21 @@
    "count": 1,
    "firstSeq": 82,
    "doneSeq": 97,
-   "durationMs": 0.327,
+   "durationMs": 0.753,
    "outputs": {
     "means": {
      "type": "dict",
      "repr": "{'control': 22.125, 'treated': 26.5}",
      "len": 2,
-     "digest": "sha256:bcc0f5b2cbba89da5f2e503c6b7990cd"
+     "digest": "sha256/2:80bbc35c56039509827edb262f8f7060"
+    }
+   },
+   "outputEvidence": {
+    "means": {
+     "firstDigest": "sha256/2:80bbc35c56039509827edb262f8f7060",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:33a14c83dc08da8fbd1da52cb7be3f2be405f180140b28d5889a3512cfeb75d5"
     }
    }
   },
@@ -996,13 +1399,21 @@
    "count": 1,
    "firstSeq": 83,
    "doneSeq": 96,
-   "durationMs": 0.201,
+   "durationMs": 0.518,
    "outputs": {
     "<return>": {
      "type": "dict",
      "repr": "{'control': 22.125, 'treated': 26.5}",
      "len": 2,
-     "digest": "sha256:bcc0f5b2cbba89da5f2e503c6b7990cd"
+     "digest": "sha256/2:80bbc35c56039509827edb262f8f7060"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:80bbc35c56039509827edb262f8f7060",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:33a14c83dc08da8fbd1da52cb7be3f2be405f180140b28d5889a3512cfeb75d5"
     }
    }
   },
@@ -1012,19 +1423,33 @@
    "count": 1,
    "firstSeq": 84,
    "doneSeq": 85,
-   "durationMs": 0.001,
+   "durationMs": 0.002,
    "outputs": {
     "sums": {
      "type": "dict",
      "repr": "{}",
      "len": 0,
-     "digest": "sha256:44136fa355b3678a1146ad16f7e8649e"
+     "digest": "sha256/2:44136fa355b3678a1146ad16f7e8649e"
     },
     "counts": {
      "type": "dict",
      "repr": "{}",
      "len": 0,
-     "digest": "sha256:44136fa355b3678a1146ad16f7e8649e"
+     "digest": "sha256/2:44136fa355b3678a1146ad16f7e8649e"
+    }
+   },
+   "outputEvidence": {
+    "sums": {
+     "firstDigest": "sha256/2:44136fa355b3678a1146ad16f7e8649e",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:17f2f5b372fbbc0e708d029577769e2d37239bd572333b5ba40caa30a6f0e6d3"
+    },
+    "counts": {
+     "firstDigest": "sha256/2:44136fa355b3678a1146ad16f7e8649e",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:17f2f5b372fbbc0e708d029577769e2d37239bd572333b5ba40caa30a6f0e6d3"
     }
    }
   },
@@ -1034,13 +1459,13 @@
    "count": 9,
    "firstSeq": 86,
    "doneSeq": 87,
-   "durationMs": 0.008,
+   "durationMs": 0.011,
    "outputs": {
     "row": {
      "type": "dict",
      "repr": "{'id': 2, 'group': 'treated', 'dose': 1.25, 'response': 33.8}",
      "len": 4,
-     "digest": "sha256:d8f786bcc8d745835b09ad028f56c008"
+     "digest": "sha256/2:dfcfecaa4e57eeeba55f48e2a5603c1a"
     }
    },
    "lastOutputs": {
@@ -1048,10 +1473,19 @@
      "type": "dict",
      "repr": "{'id': 8, 'group': 'treated', 'dose': 2.0, 'response': 32.0}",
      "len": 4,
-     "digest": "sha256:35951f41ef4beef72a05779e48361b71"
+     "digest": "sha256/2:8691569e5099bc4e752f7518e4c762f9",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "row": {
+     "firstDigest": "sha256/2:dfcfecaa4e57eeeba55f48e2a5603c1a",
+     "count": 9,
+     "missing": 0,
+     "digest": "sha256/2:d11ef6cee8ea9889c2f6ac25e2fe3b73a74a1ede62d90b85a380c7d6c0a109d3"
+    }
+   }
   },
   {
    "node": "n_b0d0307ca9",
@@ -1059,13 +1493,13 @@
    "count": 8,
    "firstSeq": 88,
    "doneSeq": 89,
-   "durationMs": 0.007,
+   "durationMs": 0.009,
    "outputs": {
     "group": {
      "type": "str",
      "repr": "'treated'",
      "len": 7,
-     "digest": "sha256:29863e828d2571478461222bb204bb6a"
+     "digest": "sha256/2:12a41aa9d75920f4ca546c5817a12d8a"
     }
    },
    "lastOutputs": {
@@ -1073,10 +1507,19 @@
      "type": "str",
      "repr": "'treated'",
      "len": 7,
-     "digest": "sha256:29863e828d2571478461222bb204bb6a"
+     "digest": "sha256/2:12a41aa9d75920f4ca546c5817a12d8a",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "group": {
+     "firstDigest": "sha256/2:12a41aa9d75920f4ca546c5817a12d8a",
+     "count": 8,
+     "missing": 0,
+     "digest": "sha256/2:bb7a8858fc334c016d57b3c7727056b618c352b25f86712f288fd24226bea9fc"
+    }
+   }
   },
   {
    "node": "n_bf4d0ea89a",
@@ -1084,13 +1527,13 @@
    "count": 8,
    "firstSeq": 90,
    "doneSeq": 91,
-   "durationMs": 0.01,
+   "durationMs": 0.013,
    "outputs": {
     "sums": {
      "type": "dict",
      "repr": "{'treated': 33.8}",
      "len": 1,
-     "digest": "sha256:9fa2eda2003042c6356f379b21668d0c"
+     "digest": "sha256/2:4dde312c65910a62254e972011d7c12c"
     }
    },
    "lastOutputs": {
@@ -1098,10 +1541,19 @@
      "type": "dict",
      "repr": "{'treated': 65.8, 'control': 20.1}",
      "len": 2,
-     "digest": "sha256:ce64a17c432e76b0365cabd7b2f28b79"
+     "digest": "sha256/2:895679f55b97c571de2125a7b22fe48e",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "sums": {
+     "firstDigest": "sha256/2:4dde312c65910a62254e972011d7c12c",
+     "count": 8,
+     "missing": 0,
+     "digest": "sha256/2:16afff3020a94b4c75e8d87fb2e1e77009363dbfd9ee2801a99aa7cb73a051e0"
+    }
+   }
   },
   {
    "node": "n_28708e94dd",
@@ -1109,13 +1561,13 @@
    "count": 8,
    "firstSeq": 92,
    "doneSeq": 93,
-   "durationMs": 0.009,
+   "durationMs": 0.013,
    "outputs": {
     "counts": {
      "type": "dict",
      "repr": "{'treated': 1}",
      "len": 1,
-     "digest": "sha256:d4182e21ecc9c03287141bb3e43b2fb5"
+     "digest": "sha256/2:9ad30ea4b080578eee377d101b9f425f"
     }
    },
    "lastOutputs": {
@@ -1123,10 +1575,19 @@
      "type": "dict",
      "repr": "{'treated': 2, 'control': 1}",
      "len": 2,
-     "digest": "sha256:321dc70a09ccdf49ecb1c05273dea4a8"
+     "digest": "sha256/2:7d35a7ca0e52cef50e27e64b44d49081",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "counts": {
+     "firstDigest": "sha256/2:9ad30ea4b080578eee377d101b9f425f",
+     "count": 8,
+     "missing": 0,
+     "digest": "sha256/2:d5787b384facfd8813a04ff6c5c9eaf1d5e6dec96a0c5ab803ad07436b77abdc"
+    }
+   }
   },
   {
    "node": "n_885ec12d3a",
@@ -1134,13 +1595,21 @@
    "count": 1,
    "firstSeq": 94,
    "doneSeq": 95,
-   "durationMs": 0.006,
+   "durationMs": 0.012,
    "outputs": {
     "<return>": {
      "type": "dict",
      "repr": "{'control': 22.125, 'treated': 26.5}",
      "len": 2,
-     "digest": "sha256:bcc0f5b2cbba89da5f2e503c6b7990cd"
+     "digest": "sha256/2:80bbc35c56039509827edb262f8f7060"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:80bbc35c56039509827edb262f8f7060",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:33a14c83dc08da8fbd1da52cb7be3f2be405f180140b28d5889a3512cfeb75d5"
     }
    }
   },
@@ -1155,7 +1624,15 @@
     "effect": {
      "type": "float",
      "repr": "4.375",
-     "digest": "sha256:2078b59eaad2fda622f4bfc7fbe578d2"
+     "digest": "sha256/2:2078b59eaad2fda622f4bfc7fbe578d2"
+    }
+   },
+   "outputEvidence": {
+    "effect": {
+     "firstDigest": "sha256/2:2078b59eaad2fda622f4bfc7fbe578d2",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:dfcf8fb29b72a62d2c1ccd453a5610280e76827528f8c2afd20377fd71454dae"
     }
    }
   },
@@ -1165,13 +1642,21 @@
    "count": 1,
    "firstSeq": 100,
    "doneSeq": 101,
-   "durationMs": 0.013,
+   "durationMs": 0.018,
    "outputs": {
     "<return>": {
      "type": "dict",
      "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.125, 'treated': 26.5}, 'effect': 4.375}",
      "len": 4,
-     "digest": "sha256:e063c3e00fefec9f4f01be4e4a3207e3"
+     "digest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:c884c508eb2768ad254cfce2bb90081c4915368badd61753d65b279418f42d93"
     }
    }
   },
@@ -1181,8 +1666,9 @@
    "count": 1,
    "firstSeq": 104,
    "doneSeq": 133,
-   "durationMs": 26.489,
-   "outputs": {}
+   "durationMs": 30.26,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_82f3f48589",
@@ -1190,13 +1676,21 @@
    "count": 1,
    "firstSeq": 105,
    "doneSeq": 132,
-   "durationMs": 26.343,
+   "durationMs": 30.057,
    "outputs": {
     "<return>": {
      "type": "str",
      "repr": "'../outputs/v1'",
      "len": 13,
-     "digest": "sha256:c53c7a8c50b1bf3d078b94a03f54bf2f"
+     "digest": "sha256/2:9e3abbe833823e57041aff56bd7c58bd"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:9e3abbe833823e57041aff56bd7c58bd",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:d2a1242064043c68fda11fb7fe63c552c4512c09ff172d9d18768a43a32fb4ae"
     }
    }
   },
@@ -1206,8 +1700,9 @@
    "count": 1,
    "firstSeq": 106,
    "doneSeq": 107,
-   "durationMs": 1.001,
-   "outputs": {}
+   "durationMs": 1.053,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_4b17df1b58",
@@ -1215,8 +1710,9 @@
    "count": 1,
    "firstSeq": 108,
    "doneSeq": 119,
-   "durationMs": 4.329,
-   "outputs": {}
+   "durationMs": 4.493,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_d05c97c0e8",
@@ -1224,19 +1720,28 @@
    "count": 2,
    "firstSeq": 109,
    "doneSeq": 118,
-   "durationMs": 6.08,
+   "durationMs": 6.586,
    "outputs": {
     "<return>": {
      "type": "NoneType",
      "repr": "None",
-     "digest": "sha256:71e9915904c1781399c74f5a3fecdf6e"
+     "digest": "sha256/2:71e9915904c1781399c74f5a3fecdf6e"
     }
    },
    "lastOutputs": {
     "<return>": {
      "type": "NoneType",
      "repr": "None",
-     "digest": "sha256:71e9915904c1781399c74f5a3fecdf6e"
+     "digest": "sha256/2:71e9915904c1781399c74f5a3fecdf6e",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:71e9915904c1781399c74f5a3fecdf6e",
+     "count": 2,
+     "missing": 0,
+     "digest": "sha256/2:cd2bc99fedbfc16dc2be9bff09caa376187efd24571099ade6b5a7524752f0ad"
     }
    }
   },
@@ -1246,7 +1751,7 @@
    "count": 4,
    "firstSeq": 110,
    "doneSeq": 111,
-   "durationMs": 1.115,
+   "durationMs": 1.143,
    "outputs": {
     "f": {
      "type": "_io.TextIOWrapper",
@@ -1260,10 +1765,20 @@
      "type": "_io.TextIOWrapper",
      "repr": "<_io.TextIOWrapper name='../outputs/v1\\\\test_filled.csv' mode='w' encoding='utf-8'>",
      "digest": null,
-     "note": "no stable digest for this type"
+     "note": "no stable digest for this type",
+     "execution": 3
     }
    },
-   "outputsTruncated": true
+   "outputsTruncated": true,
+   "outputEvidence": {
+    "f": {
+     "firstDigest": null,
+     "count": 0,
+     "missing": 4,
+     "digest": null,
+     "note": "4 of 4 executions had no value digest"
+    }
+   }
   },
   {
    "node": "n_abbd8a3cab",
@@ -1271,7 +1786,7 @@
    "count": 2,
    "firstSeq": 112,
    "doneSeq": 113,
-   "durationMs": 0.353,
+   "durationMs": 0.389,
    "outputs": {
     "writer": {
      "type": "csv.DictWriter",
@@ -1285,7 +1800,17 @@
      "type": "csv.DictWriter",
      "repr": "<csv.DictWriter object>",
      "digest": null,
-     "note": "no stable digest for this type"
+     "note": "no stable digest for this type",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "writer": {
+     "firstDigest": null,
+     "count": 0,
+     "missing": 2,
+     "digest": null,
+     "note": "2 of 2 executions had no value digest"
     }
    }
   },
@@ -1295,9 +1820,9 @@
    "count": 2,
    "firstSeq": 114,
    "doneSeq": 115,
-   "durationMs": 0.864,
+   "durationMs": 0.921,
    "outputs": {},
-   "lastOutputs": {}
+   "outputEvidence": {}
   },
   {
    "node": "n_ceeffae8d4",
@@ -1305,9 +1830,9 @@
    "count": 2,
    "firstSeq": 116,
    "doneSeq": 117,
-   "durationMs": 3.617,
+   "durationMs": 3.903,
    "outputs": {},
-   "lastOutputs": {}
+   "outputEvidence": {}
   },
   {
    "node": "n_d1c009ab6c",
@@ -1315,8 +1840,9 @@
    "count": 1,
    "firstSeq": 120,
    "doneSeq": 121,
-   "durationMs": 2.849,
-   "outputs": {}
+   "durationMs": 3.239,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_0109a06b46",
@@ -1324,7 +1850,7 @@
    "count": 2,
    "firstSeq": 122,
    "doneSeq": 123,
-   "durationMs": 0.824,
+   "durationMs": 0.996,
    "outputs": {
     "f": {
      "type": "_io.TextIOWrapper",
@@ -1338,7 +1864,17 @@
      "type": "_io.TextIOWrapper",
      "repr": "<_io.TextIOWrapper name='../outputs/v1\\\\medians.json' mode='w' encoding='utf-8'>",
      "digest": null,
-     "note": "no stable digest for this type"
+     "note": "no stable digest for this type",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "f": {
+     "firstDigest": null,
+     "count": 0,
+     "missing": 2,
+     "digest": null,
+     "note": "2 of 2 executions had no value digest"
     }
    }
   },
@@ -1348,8 +1884,9 @@
    "count": 1,
    "firstSeq": 124,
    "doneSeq": 125,
-   "durationMs": 4.605,
-   "outputs": {}
+   "durationMs": 5.129,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_c01efcee85",
@@ -1357,7 +1894,7 @@
    "count": 2,
    "firstSeq": 126,
    "doneSeq": 127,
-   "durationMs": 0.877,
+   "durationMs": 1.162,
    "outputs": {
     "f": {
      "type": "_io.TextIOWrapper",
@@ -1371,7 +1908,17 @@
      "type": "_io.TextIOWrapper",
      "repr": "<_io.TextIOWrapper name='../outputs/v1\\\\report.json' mode='w' encoding='utf-8'>",
      "digest": null,
-     "note": "no stable digest for this type"
+     "note": "no stable digest for this type",
+     "execution": 2
+    }
+   },
+   "outputEvidence": {
+    "f": {
+     "firstDigest": null,
+     "count": 0,
+     "missing": 2,
+     "digest": null,
+     "note": "2 of 2 executions had no value digest"
     }
    }
   },
@@ -1381,8 +1928,9 @@
    "count": 1,
    "firstSeq": 128,
    "doneSeq": 129,
-   "durationMs": 11.682,
-   "outputs": {}
+   "durationMs": 13.695,
+   "outputs": {},
+   "outputEvidence": {}
   },
   {
    "node": "n_28509bd9b5",
@@ -1390,13 +1938,21 @@
    "count": 1,
    "firstSeq": 130,
    "doneSeq": 131,
-   "durationMs": 0.002,
+   "durationMs": 0.003,
    "outputs": {
     "<return>": {
      "type": "str",
      "repr": "'../outputs/v1'",
      "len": 13,
-     "digest": "sha256:c53c7a8c50b1bf3d078b94a03f54bf2f"
+     "digest": "sha256/2:9e3abbe833823e57041aff56bd7c58bd"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:9e3abbe833823e57041aff56bd7c58bd",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:d2a1242064043c68fda11fb7fe63c552c4512c09ff172d9d18768a43a32fb4ae"
     }
    }
   },
@@ -1412,7 +1968,15 @@
      "type": "dict",
      "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.125, 'treated': 26.5}, 'effect': 4.375}",
      "len": 4,
-     "digest": "sha256:e063c3e00fefec9f4f01be4e4a3207e3"
+     "digest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9"
+    }
+   },
+   "outputEvidence": {
+    "<return>": {
+     "firstDigest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9",
+     "count": 1,
+     "missing": 0,
+     "digest": "sha256/2:c884c508eb2768ad254cfce2bb90081c4915368badd61753d65b279418f42d93"
     }
    }
   }
@@ -1421,7 +1985,7 @@
   "type": "dict",
   "repr": "{'n_train': 16, 'n_test': 8, 'test_means': {'control': 22.125, 'treated': 26.5}, 'effect': 4.375}",
   "len": 4,
-  "digest": "sha256:e063c3e00fefec9f4f01be4e4a3207e3"
+  "digest": "sha256/2:76311a1e86fe2ed4fdd4c84b401148b9"
  },
  "artifacts": [
   {
@@ -1452,5 +2016,28 @@
  "recorder": {
   "name": "flowreview.recorder",
   "maxCaptures": 3
+ },
+ "files": {
+  "read": [
+   "data/measurements.csv"
+  ],
+  "written": [],
+  "outside": {
+   "read": 0,
+   "written": [
+    "../outputs/v1/train_filled.csv",
+    "../outputs/v1/test_filled.csv",
+    "../outputs/v1/medians.json",
+    "../outputs/v1/report.json"
+   ]
+  },
+  "state": {
+   "data/measurements.csv": [
+    474,
+    1795646087382789800,
+    "ac1c99a51c81bcf1"
+   ]
+  },
+  "note": "what Python opened in this process; native code and other processes are not heard"
  }
 }

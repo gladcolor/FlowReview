@@ -18,6 +18,16 @@ function create(options) {
   const linkProviders = [];
   const watchers = [];
   const state = { activeEditor: null, panels: [], messages: [], clipboard: '', exports: null };
+  /** The button a scripted person presses in a dialog; undefined (dismissed) when nothing was scripted. */
+  function answerButton(text, rest) {
+    const options = rest.length && typeof rest[0] === 'object' && !Array.isArray(rest[0]) ? rest[0] : null;
+    const buttons = rest.filter((r) => typeof r === 'string');
+    const next = (state.answers || [])[0];
+    (state.dialogs = state.dialogs || []).push({ kind: 'message', text, detail: options && options.detail, modal: !!(options && options.modal), buttons });
+    if (!next || !('button' in next) || buttons.indexOf(next.button) < 0) return undefined;
+    state.answers.shift();
+    return next.button;
+  }
 
   class Uri {
     constructor(scheme, fsPath, pathPart, query) {
@@ -97,6 +107,19 @@ function create(options) {
       this.id = id;
     }
   }
+  class ProcessExecution {
+    constructor(process, args, options) { Object.assign(this, { process, args, options }); }
+  }
+  class Task {
+    constructor(definition, scope, name, source, execution) { Object.assign(this, { definition, scope, name, source, execution }); }
+  }
+  /** What an extension keeps of its own, in memory. */
+  const memento = () => {
+    const kept = new Map();
+    return { get: (k, fallback) => (kept.has(k) ? kept.get(k) : fallback), update: async (k, v) => { if (v === undefined) kept.delete(k); else kept.set(k, JSON.parse(JSON.stringify(v))); }, keys: () => Array.from(kept.keys()) };
+  };
+  const willSave = new EventEmitter();
+  const taskEnded = new EventEmitter();
 
   function makeDocument(uri, text, languageId) {
     const lines = text.split('\n');
@@ -151,7 +174,16 @@ function create(options) {
   }
 
   const vscode = {
-    Uri, Position, Range, Selection, EventEmitter, TreeItem, DocumentLink, ThemeIcon, ThemeColor,
+    Uri, Position, Range, Selection, EventEmitter, TreeItem, DocumentLink, ThemeIcon, ThemeColor, ProcessExecution, Task,
+    StatusBarAlignment: { Left: 1, Right: 2 },
+    TextDocumentSaveReason: { Manual: 1, AfterDelay: 2, FocusOut: 3 },
+    TaskScope: { Global: 1, Workspace: 2 }, TaskRevealKind: { Always: 1, Silent: 2, Never: 3 }, TaskPanelKind: { Shared: 1, Dedicated: 2, New: 3 },
+    tasks: {
+      // it is noted, not run: a test runs `task.execution` itself and then says that it ended
+      executeTask: async (task) => { const e = { task }; (state.tasks = state.tasks || []).push(e); return e; },
+      onDidEndTaskProcess: taskEnded.event,
+      __ended: (execution, exitCode) => taskEnded.fire({ execution, exitCode }),
+    },
     TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
     ExtensionMode: { Production: 1, Development: 2, Test: 3 },
     version: null,
@@ -170,7 +202,7 @@ function create(options) {
           activate: async () => {
             if (!state.exports) {
               const context = {
-                extensionPath: options.extensionPath, subscriptions: [], extensionMode: 3,
+                extensionPath: options.extensionPath, subscriptions: [], extensionMode: 3, workspaceState: memento(),
                 // VS Code's own storage for the extension: outside the project
                 globalStorageUri: Uri.file(path.join(path.dirname(folder), 'global-storage')),
               };
@@ -216,7 +248,12 @@ function create(options) {
       registerUriHandler: () => ({ dispose() {} }),
       registerWebviewPanelSerializer: () => ({ dispose() {} }),
       createWebviewPanel: makePanel,
-      withProgress: async (options, task) => task({ report() {} }),
+      createStatusBarItem: () => {
+        const item = { text: '', visible: false, show() { item.visible = true; }, hide() { item.visible = false; }, dispose() {} };
+        state.status = item;
+        return item;
+      },
+      withProgress: async (options, task) => task({ report() {} }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose() {} }) }),
       createTerminal: (opts) => {
         const terminal = { opts, sent: [], show() {}, sendText(text) { terminal.sent.push(text); }, dispose() {} };
         state.terminals = (state.terminals || []).concat([terminal]);
@@ -228,11 +265,36 @@ function create(options) {
         state.activeEditor = { document, selection: new Selection(0, 0), revealRange() {}, setDecorations() {} };
         return state.activeEditor;
       },
-      showInformationMessage: async (text) => { state.notices.push(text); },
-      showWarningMessage: async (text) => { state.notices.push('warning: ' + text); },
+      // A test can say in advance what the person answers: __script([{button: 'Start Codex'}, {input: '{}'}, {pick: 'Codex'}]).
+      // Without a scripted answer a dialog is dismissed, as before.
+      __script: (answers) => { state.answers = (answers || []).slice(); },
+      __terminals: () => state.terminals || [],
+      __dialogs: () => state.dialogs || [],
+      showInformationMessage: async (text, ...rest) => {
+        state.notices.push(text);
+        return answerButton(text, rest);
+      },
+      showWarningMessage: async (text, ...rest) => {
+        state.notices.push('warning: ' + text);
+        return answerButton(text, rest);
+      },
       showErrorMessage: async (text) => { state.errors.push(text); },
-      showInputBox: async () => undefined,
-      showQuickPick: async (items) => items[0],
+      showInputBox: async (opts) => {
+        const next = (state.answers || [])[0];
+        if (!next || !('input' in next)) return undefined;
+        state.answers.shift();
+        const problem = opts && opts.validateInput ? opts.validateInput(next.input) : null;
+        (state.dialogs = state.dialogs || []).push({ kind: 'input', title: opts && opts.title, value: opts && opts.value, problem });
+        return problem ? undefined : next.input;
+      },
+      showQuickPick: async (items) => {
+        const next = (state.answers || [])[0];
+        if (next && 'pick' in next) {
+          state.answers.shift();
+          return items.find((i) => (i.label || i) === next.pick || i.id === next.pick);
+        }
+        return items[0];
+      },
       showOpenDialog: async () => undefined,
       showSaveDialog: async () => undefined,
     },
@@ -264,8 +326,9 @@ function create(options) {
         state.documents.set(doc.uri, doc);
         return doc;
       },
-      createFileSystemWatcher() {
-        const w = { change: new EventEmitter(), create: new EventEmitter(), remove: new EventEmitter() };
+      createFileSystemWatcher(glob) {
+        // `glob` is kept so that a test can see what the extension asked to be told of, and fire one watcher alone
+        const w = { glob: String(glob), change: new EventEmitter(), create: new EventEmitter(), remove: new EventEmitter() };
         watchers.push(w);
         return {
           onDidChange: w.change.event, onDidCreate: w.create.event, onDidDelete: w.remove.event,
@@ -275,6 +338,8 @@ function create(options) {
       onDidChangeConfiguration: () => ({ dispose() {} }),
       onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
       onDidSaveTextDocument: () => ({ dispose() {} }),
+      onWillSaveTextDocument: willSave.event,
+      __willSave: (document, reason) => willSave.fire({ document, reason }),
     },
   };
   state.documents = new Map();
@@ -299,7 +364,7 @@ function create(options) {
   scan(folder);
   const timer = setInterval(() => scan(folder), 150);
   timer.unref();
-  return { vscode, state, stop: () => clearInterval(timer) };
+  return { vscode, state, watchers, memento, stop: () => clearInterval(timer) };
 }
 
 module.exports = { create };

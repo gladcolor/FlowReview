@@ -33,6 +33,55 @@
 
   const TERMINAL = { return: 1, raise: 1, break: 1, continue: 1 };
   const CONTAINER = { entry: 1, branch: 1, arm: 1, loop: 1, try: 1, with: 1, group: 1 };
+  // Change requests (python/flowreview/changereq.py): the states one can be in, and which are still open.
+  FR.requestWords = {
+    asked: 'asked', handed: 'with an assistant', reported: 'reported done, step unchanged', nearby: 'changed nearby',
+    changed: 'changed, not yet verified', observed: 'changed and observed', accepted: 'accepted', withdrawn: 'withdrawn', lost: 'step not found',
+  };
+  // Checks (python/flowreview/checks.py): how a kept behaviour did when it was last run again.
+  FR.checkWords = {
+    pass: 'same as accepted', fail: 'differs from what was accepted', 'not-reached': 'the step was not reached',
+    unproven: 'the run does not show whether the step was entered',
+    'not-comparable': 'not enough recorded to compare',
+    error: 'the run failed', stale: 'not run since the code changed', 'not-run': 'not run yet',
+  };
+  // Rules (python/flowreview/rules.py): how a step compared between the two calls of a rule when they were last made.
+  FR.ruleWords = {
+    pass: 'holds', fail: 'does not hold', 'not-reached': 'the step was not reached',
+    unproven: 'the run does not show whether the step was entered',
+    'not-comparable': 'not enough recorded to say',
+    error: 'a run failed', stale: 'not run since the code changed', 'not-run': 'not run yet',
+  };
+  // Scenarios (python/flowreview/scenarios.py): what the last run of a way to run the entry showed.
+  // Nothing passes: it reached the steps it is kept for, or it did not, or that is not known.
+  FR.scenarioWords = {
+    waived: 'changed inputs were allowed, though no difference was found',
+    ok: 'reached what it is kept for', 'not-reached': 'did not reach a step it is kept for', failed: 'the run failed',
+    stale: 'not run since the code changed', 'not-run': 'not run yet',
+    // the last run does not speak for the scenario as kept: a step is no longer the statement
+    // that was kept, or the run was allowed on files that were not as kept
+    'not-known': 'cannot say for a step it is kept for', 'other-files': 'its last run was on files that were not as kept',
+  };
+  // What is not as it was when a scenario was kept, by the kind the model gives (scenarios.readiness).
+  FR.scenarioProblems = {
+    'entry-missing': 'The file of the entry is not there: {name}', 'cwd-missing': 'The folder it is started in is not there: {name}',
+    'input-missing': 'An input file is not there: {name}', 'input-changed': 'An input file is not what it was: {name}',
+    'file-missing': 'A file it read is not there: {name}', 'file-changed': 'A file it read is not what it was: {name}',
+    'file-appeared': 'A file it looked for and did not find is there now: {name}',
+    'folder-missing': 'A folder it listed is not there: {name}', 'folder-changed': 'A folder it listed does not hold what it held: {name}',
+  };
+  // Why the last run could not be judged by a step it is kept for (lastRun.notKnown): the words the recorder prints.
+  FR.scenarioUnknown = {
+    gone: 'this step is not in the graph of that run',
+    reached: 'the statement there is now `{label}` ({where}), which the run reached',
+    missed: 'the statement there is now `{label}` ({where}), which the run did not reach',
+  };
+  // The sign on a card. Only a result of the code as it is says that something holds or does not:
+  // stale, not run, not reached and not comparable are all "not known", and look it.
+  FR.checkGlyph = (state) => (state === 'pass' ? '✔' : state === 'fail' || state === 'error' ? '✘' : '?');
+  FR.ruleGlyph = (state) => (state === 'pass' ? '≡' : state === 'fail' || state === 'error' ? '≢' : '?');
+  FR.requestOpen = ['asked', 'handed', 'reported', 'nearby', 'changed', 'observed', 'lost'];
+
   const BUDGET = 24; // cards a container shows by itself; beyond that its inner levels start closed
 
   class Model {
@@ -187,14 +236,22 @@
      * reaches. Counts, and the first node of each kind so that it can be gone
      * to: unknown (a call decided at run time), pending (changed since the
      * baseline and not observed since), open (a record nobody confirmed), ai
-     * (an assistant's finding nobody has taken up), confirmed. A stage an
+     * (an assistant's finding nobody has taken up), confirmed, and broken (a
+     * check or a rule a person kept that did not hold when last run). A stage an
      * assistant named is not counted: its own card says so, and a name is
      * not a finding.
      */
     rollup(id) {
       if (!this._roll) this._roll = new Map();
       if (this._roll.has(id)) return this._roll.get(id);
-      const out = { unknown: 0, pending: 0, open: 0, ai: 0, confirmed: 0, total: 0, first: {} };
+      const out = { unknown: 0, pending: 0, open: 0, ai: 0, confirmed: 0, broken: 0, total: 0, first: {} };
+      if (!this._broken) {
+        // kept behaviour that did not hold when it was last run, by the step it is about
+        this._broken = new Map();
+        for (const k of (this.bundle.checks || []).concat(this.bundle.rules || [])) {
+          if (k.state === 'fail' || k.state === 'error') this._broken.set(k.node.id, (this._broken.get(k.node.id) || 0) + 1);
+        }
+      }
       const hit = (kind, n, by) => {
         out[kind] += by || 1;
         if (!out.first[kind]) out.first[kind] = n.id;
@@ -203,6 +260,7 @@
       const count = (n) => {
         if (n.certainty === 'unknown' && n.kind !== 'group' && n.kind !== 'entry') hit('unknown', n);
         if (verify[n.id] && verify[n.id].state === 'pending') hit('pending', n);
+        if (this._broken.has(n.id)) hit('broken', n, this._broken.get(n.id));
         for (const r of this.reviewsByNode.get(n.id) || []) {
           if (r.status === 'confirmed') hit('confirmed', n);
           else if (r.author.indexOf('ai:') === 0) hit('ai', n);
@@ -221,7 +279,7 @@
       const node = this.nodes.get(id);
       if (node) flows.delete(node.flow); // recursion: the function it is in is not "inside" it
       for (const f of flows) for (const n of this.byFlow.get(f) || []) count(n);
-      out.total = out.unknown + out.pending + out.open + out.ai;
+      out.total = out.unknown + out.pending + out.open + out.ai + out.broken;
       this._roll.set(id, out);
       return out;
     }

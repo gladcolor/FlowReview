@@ -1,0 +1,515 @@
+# Session log, 2026-12-29: the quick check
+
+Written by the assistant from the conversation itself. What the owner wrote is
+quoted word for word. The conversation is the one of session 1, taken up again
+after a pause of seventeen days; the model changed to Claude Opus 5.6.
+
+## What was asked
+
+Before the pause, on 2026-12-12, the owner had said what the tool is for:
+
+> 好的，以后我们再测试其它程序。FlowReview主要是用基于规则的分析，对冲生成式编程和报告，起到快速检查的作用。你觉得有什么需要改进的？
+
+(Later we test other programs. FlowReview is mainly for using rule-based
+analysis to hedge generative programming and reports, as a quick check. What do
+you think needs improving?)
+
+I had answered that the direction is right and that the check starts in the
+wrong place: from a request made on the canvas, while generated changes arrive
+from outside. Today the owner wrote:
+
+> resume your goal
+
+and, after the session was cut off once,
+
+> resume
+
+So the pause is over, and I built the first two of the things I had proposed:
+a check that starts from a change, and a report held against the change by rule.
+With them came the three verdicts, and a way to look a report's numbers up in
+the files its results are in.
+
+## What was built
+
+- `check-change`: what a Git diff did to the program, told by rules. The model
+  is in `python/flowreview/`: `versions.py` (two versions of a project, one of
+  them held in memory), `steps.py` (a function as steps, two versions side by
+  side), `problems.py` (what must fail, told from text), `changecheck.py` (what
+  is worth a look, what could not be told, the verdict).
+- `check-report`, and `--report` of the first: `reportcheck.py`.
+- `--hook`: the same as the Stop hook of Claude Code or Codex.
+- **Flow Review: Check What Changed** in the editor: `src/check.js`,
+  `media/check.js`, an entry in the sidebar, a button in its title.
+- Codex's tenth review was taken in (below).
+
+## Decisions, and why
+
+- **Three levels of findings, and only two of them decide the verdict.** What
+  must fail makes it "does not hold". What reading cannot tell makes it "cannot
+  tell". What is worth a look decides nothing: an intended change of a value is
+  not a defect, and a check that cries at every one is switched off in a day.
+- **"Holds" is rare on purpose.** It needs the same program, or a kept run of
+  every changed step on this code. A static check that said "holds" because it
+  found nothing would be the thing this tool is meant to hedge.
+- **Silence where reading cannot settle it.** A false "wrong" costs more than a
+  missed one. Star imports, `__getattr__`, a name bound twice: no finding.
+- **Only what is new.** A problem that was there before the change is not told.
+- **The other version is never checked out.** It stays in memory, read from
+  Git, so the project folder is not touched.
+- **The findings go back to the assistant as text**, by the clipboard, with
+  what to do for each level. Nothing is sent anywhere.
+
+## How it was tried
+
+On history: every recent commit of 20 of the owner's repositories, read from
+Git alone, 305 commits, no crash. Six were called "does not hold". Five are
+true, verified by hand (an import that was missing, a test helper that
+imported a function nobody had written, a file of constants lacking names, in
+two copies, a file committed with broken syntax and repaired two commits
+later). One was false: an f-string that Python 3.12 can read and the 3.11 in
+use here cannot. Such a file is now "not seen", not "wrong". No names here;
+they are in local notes.
+
+With planted faults: one known fault at a time put into a copy of this
+project's own code. 95 of 96 were found, 87 of 90 when tests were among the
+places. Each miss led to a new rule (a call that still fits but hands its value
+to another argument; a check hidden in a `try`; a function emptied to a
+constant).
+
+On my own mistakes: while writing the `--commits` option I used a module I had
+not imported. The tests of the day would have found it later; I ran the check
+first, on the whole uncommitted work of 185 files. It named the line as the one
+wrong thing. It also found an argument in `changereq.py` that nothing reads.
+
+## What went wrong, and what it taught
+
+- **A folder further up can be a Git repository.** A project without a
+  repository of its own lies inside it, and the check took every file for new.
+  Git now has to hold an earlier version of the folder itself; otherwise the
+  answer is "no earlier version to compare with". Found because a test of mine
+  that expected exactly that answer failed on this machine.
+- **A followed rename was noise.** After a function got a new name, a test that
+  only used the new name was said to "expect something else". A caller that
+  follows a rename is now told as that and counts as the same program.
+- **The JS test runner hid why a test failed.** It printed the first 200 lines
+  of a long report. It prints what the failing tests say now.
+- The tenth review of the second model was cut off with the session and
+  finished in its own session with `codex exec resume`.
+
+## The tenth review by GPT-6.3 Astra
+
+It read the build of 2026-12-12 as a stranger and walked the whole loop on a
+small project of its own (five modules, a command-line scorer). It repaired 26
+defects and wrote tests for them: a replay in another folder that was claimed
+as a good one, a pinned run that was replaced, stale evidence in listings,
+doubled fields in the recorder's JSON, arguments from the canvas that were not
+what they should be, private names written with other Unicode forms. As a user
+it met two misleading answers and repaired both. It never needed a dozen of
+the tool's words, which is worth more than the repairs: the many states are
+for the maker, not for the reader. Tokens: 321,726 in the second part of the
+run, on the owner's ChatGPT plan.
+
+## The tests as evidence
+
+"Cannot tell" was the answer to nearly every change, and the way out of it
+was a list of commands. So the next step was built the same evening:
+`flowreview_record.py --changed`, and the button *Run its tests…* on the page.
+It runs the project's tests that reach the change, in the Python that starts
+it, and notes which lines they executed. The check then names each changed
+step no test executed, and "all tests pass" in a report is held against what
+was seen.
+
+What I decided, and why:
+
+- **A person starts it.** It executes the project. The page asks first and
+  shows the command; the check by itself still runs nothing.
+- **A result is of one state of the code.** After any edit of a Python file it
+  is an old result and decides nothing.
+- **"Could not run" is not "failed".** A Python without the project's modules
+  says nothing about the change. My first version called that wrong.
+- **A failing test is run again on the version before the change**, laid out in
+  the temporary folder. An assistant's favourite sentence is that a failure was
+  there before; now it is looked up. If the project is installed in place, the
+  copy would be tested on the new code, and nothing is said.
+- **Tests weakened in the same change do not settle it.**
+
+What trying it on this repository taught: 666 tests passed and the answer was
+still that nothing is known of the executed lines, because some tests here set
+a trace function of their own and so ended the noting. It is put back before
+each test now. A warning of Python 3.12 about our own source came up on the
+way and is repaired; a test compiles every file with warnings on. And a changed
+value of a module or a class had never been followed to the functions that
+read it, so no test was found for it; it is now.
+
+## The eleventh review by GPT-6.3 Astra
+
+It was given the quick check to attack, on a clean copy. It wrote 48 Python
+tests and 9 JavaScript tests, of which 42 and 8 failed on the code it was
+given, and repaired what they showed: conditional imports, shadowed names and
+patched functions that were called wrong; class edits, removed files, swapped
+definitions and imports that were called "holds"; plans and denials in a
+report read as claims; a hook that waited for the end of an input that stays
+open; an old answer of the page that came back late. Tokens: 220,637, on the
+owner's ChatGPT plan.
+
+I took it in by a three-way merge, because I had gone on in the same files, and
+changed three things:
+
+- It refused every repository whose Git configuration names a filter, an
+  include, another work tree or a partial clone. Git LFS and submodules are of
+  that kind, and they are common. Filters are now switched off by name, for
+  Git's own list of them; a test plants a filter that would leave a mark.
+- It dropped the person's own Git settings. On Windows every file with other
+  line ends would then count as changed. They are kept.
+- It let nothing but a run of the changed step count, and a new argument or a
+  removed step could never be shown. A run of the function on this code counts
+  for those; a removed file counts as shown when all tests pass.
+
+Then the whole history was read again with the merged rules, and the faults
+planted again. Read from Git alone, over the history of 20 private repositories: 190 distinct
+commits were judged both before and after Review 11. Now 4 "does not hold", all
+of them true; 180 "cannot tell"; 6 "holds". Three verdicts changed, all towards
+caution: a false "does not hold" (the syntax of a newer Python) and two "holds"
+(moved files, other imports) are "cannot tell" now. (An earlier count of 305 commits had 42 of
+them twice, from copies of the same repository.) A commit takes 0.7 s in the
+middle and 8 s at the slow end; this project's own change of 198 files takes 12 s.
+Known faults planted one at a time in a copy of this project's code: 52 of 54
+named at the level expected.
+
+## Where it stands at the end of the day
+
+Python 722 tests, JS 216, acceptance 38 of 38, real VS Code 45 of 45 checks
+(with the new one, which types the tests of a small project into a terminal and
+sees the page follow). Nothing is committed or pushed. Nobody but me has used
+the page, and the hook has not run inside a live assistant.
+
+## Later the same day: what was asked for
+
+The standing goal asks to go on, and nobody else had written. I took the next
+point of the list that needs no word of the owner: a change can be clean and
+still be another one than was asked for, and the check could not see that.
+
+**What was built.** The task is pasted beside the report (*Check it against what
+was asked for*, `--asked`), and `taskcheck.py` looks up what its words say of
+names, files and values: what must stay and changed, what was to be added and is
+not there, what it names and nothing touched, what changed though the task
+names other things, a value nobody wrote, "the same results" with a changed
+value under it. English and Chinese.
+
+**Decisions.**
+
+- *By names and plain wordings only.* It never says that a task was done. It
+  can only say that a sentence of the task and the change do not go together.
+- *"Wrong" needs a sentence with nothing more to it.* "Do not change `f`" is an
+  order. "Do not change how `f` rounds" is quoted, and a person looks. "`g` must
+  not change `f`" is about the program and is not read as an order at all.
+- *"Beyond the task" was too talkative.* Held against their own commit messages,
+  28 of 253 real commits were called that, because one name had come up in a
+  long text. It now needs a task that names something in every sentence, or an
+  "only" or "nothing else".
+- *The findings are in Chinese on a page in Chinese.* A table of templates in
+  `chinese.py`, on the side where the sentences are made, because there the tests
+  provoke nearly every sentence, and a sentence without a Chinese one fails them.
+  What is copied for an assistant stays English.
+
+**The twelfth review by GPT-6.3 Astra** (144,570 tokens, on the owner's ChatGPT
+plan, on a clean copy). It wrote 192 tasks the way people write them, 75 of them
+with Chinese, against 12 changes. My rules were right on 103 of them and said
+"wrong" falsely on 61: conditions across a comma, quoted speech, "don't leave
+`f` unchanged", a file the *program* should create, "no new dependencies, except
+requests". After its repairs, none of the 192 is falsely "wrong"; it says itself
+that the same tasks were used for repairing, so this is no measure of accuracy. It
+also found one pattern that took exponential time and three faults of the page
+(text lost to a late answer, a selection that collapsed, Ctrl+Enter while a
+Chinese character is being chosen).
+
+I took it in by a three-way merge and changed what had become too silent:
+
+- With any list of dependencies in the project it said nothing about a new
+  library. Now a library that no list names is worth a look.
+- With any changed file that is not Python it said nothing about a missing
+  function. Now it looks whether that file has the name.
+- A name that several functions carry was passed over. Now the sentence is
+  quoted and the place shown.
+- A task with a line over 1,024 characters was not read, and nobody was told.
+  The bound is 4,096 now, and the page says that the task was not read.
+- Added what prompts are full of: `**Do not**`, `IMPORTANT:`, 千万不要, "I would
+  like you to … without changing …".
+- It had also stopped looking for a function in the most ordinary sentence there
+  is ("Add a function `f(x)` that returns …"). My own trial showed that, not a
+  test; it is one now.
+
+**Tried on real history.** The messages of 215 distinct commits of the same repositories, taken as
+their tasks: no "wrong", and 4 times "beyond the task", all true ("Updated README.md",
+and a class changed). Sentences made for 77 of these commits: of 497 orders not
+to change something that did change, 413 were called wrong and 84 quoted, because
+several functions have the name; none was missed. 1,617 orders about things that did
+not change: 14 were called wrong, and both names behind them had in fact changed, in
+the code of a script that my trial did not look at. 355 sentences that only look like
+such an order ("don't forget to update `f`"): silent. These are my sentences; nobody's
+real tasks have been tried.
+
+Python 777 tests, JS 222, acceptance 38 of 38, real VS Code 45 of 45 checks (one
+of them now pastes a task). Nothing is committed or pushed.
+
+## Later the same day: the task without pasting it
+
+No new message from the owner; the work went on under the standing goal ("Next" item 3
+of the handoff).
+
+**What I found out first.** I had meant to read the last message from the transcript that the
+hook's event names, whose format nobody documents. Both assistants document another event,
+`UserPromptSubmit`, with the typed text in `prompt`. So nothing has to be guessed: the same
+command is registered for both events.
+
+**What that made possible beyond the task.** At the message the state of the folder can be kept
+too. The check after a turn then speaks of this turn. Before, it compared with the last commit:
+with old uncommitted work the same list came after every turn, and an assistant that
+committed its work was not seen at all.
+
+**Decisions.**
+
+- From a message only a broken "do not" is told, never that something is missing: the
+  assistant can have stopped to ask.
+- New rule: a message that says to change nothing ("don't change any code yet", 先不要改代码),
+  and something changed. If the task asks for a change as well and does not say "yet" or "for
+  now", nothing is said, because then it means something narrower than its words.
+- A turn that the person interrupts has no `Stop`. I noticed this after the first version, which
+  would have lost that turn's work for good. It is checked with the next turn now.
+- A claim in the report has to be wrong of this turn and of everything not committed.
+- The hook speaks Chinese when it is copied from a VS Code in Chinese.
+- An assistant that has gone into a folder of the project (`cd`) is still checked for the whole
+  project (`CLAUDE_PROJECT_DIR`).
+- The message and the changed files as they stood lie in the temporary folder of the system, in
+  one file for their owner only. The README says so.
+
+**What the check found in this project's own change**: two new tests that "check nothing by
+themselves". One was a false alarm: it runs a program with `check=True`, which is a check. The rule
+knows that now, and `check_call` and `check_output`.
+
+**Tried.** 117 random repositories (HANDOFF, "How good it is"): the state at the message was the true
+one in all. The commit trial again: 146 distinct commits, no "wrong". Two turns walked on a copy
+of this project, in Chinese: "先不要改代码" and a change after it gives 不成立, 任务要求不改代码，但有 1
+处变了.
+
+**Tests that start programs** ("Next" item 2). "The tests passed without executing …" could be
+untrue when a test starts the project's command line, because what runs there is not noted. To
+follow it, the environment or the command of the child would have to be changed, and then the test
+is no longer the project's. I chose to say it instead: the number of tests that started a Python
+program is told wherever a step is said not to have run.
+
+**Not done**: following such programs. The hook has not run inside a live Claude Code or Codex.
+
+## 2026-12-30: after every change, by itself; and what the program really does
+
+Two messages of the owner, verbatim:
+
+> 这个插件要有很强的交互，每次AI改了代码后，插件需要以rule-based的方法，提取流程，verify data flow
+
+> 插件需要以直观的方式，汇报代码的实际运行结果，重要参数、算法等等，可以使用一定的LLM。
+
+**How I read them** (told to the owner, who can correct it): after each change an assistant makes,
+the plugin extracts the flow of the changed functions by rule and opens a page that says four
+things: the algorithm as it is now, the parameters that steer it, what it really gave before and
+after, and whether the values still flow where they should. A model may write sentences, no more.
+
+**Decisions.**
+
+- *What counts as a change by an assistant*: a Python file that is another one on disk and was not
+  saved a moment ago in the editor that is in front of the person. An assistant that works inside the editor
+  on the very document the person looks at cannot be told apart, and then only the status bar follows.
+- *What it is compared with*: not the last commit. A folder with days of uncommitted work would
+  show all of it after every turn. The moment is "when the person last said they had seen it", else
+  when the window was opened. I first thought of cutting the work into rounds by the pauses
+  between edits, and dropped it: nobody could predict what such a page shows. "Unread until you say so" can be explained in one line.
+- *Seen* is refused when the folder has moved on since the page was drawn: nobody has looked at that.
+- The page opens beside and does not take the keyboard; once closed it stays closed until there
+  was a break of five minutes. The setting `flowReview.afterChange` turns it down or off.
+- *Running by itself* is off, and turning it on is a modal question that says what it means: code nobody has read yet is
+  executed. It repeats one call the person chose, once for each state of the code, after 20 seconds of quiet, as
+  a task of the editor in the background.
+- *The model's part* is one sentence for a step whose source says nothing. It is marked, kept under the
+  model's name, tied to the code it is about, and refused when it names something or gives a number that code
+  does not have. This turns the hedge around: here the rules check a model.
+- A finding can be called meant. That is kept in the editor's own storage and is told to the
+  assistant with *Copy for the assistant*; the hook does not know of it.
+
+**What the work itself showed.**
+
+- The scenario in the editor failed at first, and rightly: when only a constant was changed (`TEST_EVERY`
+  3 to 5) and no function, no kept run was found to show what it did, because runs were looked for by
+  changed function. That is the most common thing to change of all. The functions that read the constant count now.
+- *Unread* values of a module were a false alarm (another file can read them), and so was "may not be set" on
+  loops that try again and raise the last time. Both were found on real history: 216 commits, no
+  errors, 5 `flow-unset` as wrong, all copies of one real bug (a value read after the line that set it was
+  commented out); of 13 as "look", 5 were the retry loops, since repaired. At most 1.9 s for a commit, 0.8 s in the middle.
+- Looking at the page: with the verdict *Holds* the first button must not be *Have it repaired…*.
+- Looking at it once more with the image example, whose values are pictures, showed five faults that no
+  test had: the wires were drawn before the pictures were there and pointed beside the rows; "every result is read"
+  was ticked under a function with a finding that one is not; "every name is set before it is read" was ticked under
+  "nothing defines `group_means`"; a function that is gone was said "not to have been run"; the two pictures stood under each other.
+  The ticks had claimed more than was looked at for modules, for functions that give nothing back, and for
+  what had been so before the change. They count now, and name what is left.
+- The clipboard check of the real VS Code run failed twice. Windows refuses the clipboard to every program while the
+  screen is locked (`OpenClipboard`, error 5, with `LogonUI` running). The check now tries the clipboard first, and
+  says "not seen" when it is closed.
+- The walkthrough did not mention the quick check at all, though it is what the plugin is for. It is the first step now.
+
+**Review 13, by Codex (GPT-6.3 Astra)**, on a clean copy, of the hook and the message: 68 of 80
+challenging messages that forbid nothing were called broken orders before it, none after; 20 of 20
+real prohibitions were caught before and after. It also gave the kept file an owner-only access list on Windows, a
+size limit, and its own name for each turn. Not checked by it: POSIX permissions, symbolic links, a second account
+on the machine, a live assistant.
+
+**Review 14, by Codex (GPT-6.3 Astra)**, on a clean copy, of the data flow and of the check that is made by itself. The brief
+asked it to write at least 100 small functions, decide what is true of each, and execute them to settle doubt.
+
+- *What it found.* Over 126 functions, 17 findings called wrong that were not, 18 ticks that were not true, one overflow. In the
+  watcher: a change during a check could be lost or told twice; "seen" could be pressed for a state that was not the one drawn; a run
+  could start after the person had turned it off, or with another interpreter or record than the one they said yes to; two runs that were
+  not called alike could stand side by side; a password in a default or an argument was shown.
+- *What I took*: all of it, with its 13 tests of the watcher and its corpus.
+- *What I loosened*, because silence has a price too: it withheld every tick of a function that has a `with`, an `and` or a conditional
+  value, so that ordinary functions had none (273 ticks where there had been 361), and it hid each whole line that contained `key` or `token`,
+  `sorted(rows, key=…)` included, and whole runs with it. Now only what may really swallow an error withholds a tick, and only the value of a secret is
+  taken out (`veil.py`). On its corpus, grown to 138 functions, there are 316 ticks and still no false one and no false finding. The test asks for 290, so that
+  a later repair cannot win by saying nothing.
+- *What the merge broke, and a test found*: the check in the editor kept the yes to running in the old form, without the stamp, and no run started.
+  Looking at that showed that a yes gone stale stayed ticked on the page while nothing ran. It is taken back now, and the page
+  says so. "Seen" pressed on a page that was overtaken did nothing and said nothing; it says why again.
+- *Its limits, in its words*: no real rebase, no interactive session; two readings of the folder are no snapshot; names and numbers can be checked, prose cannot.
+- *What real history showed about the merged rules*: the engine from before the review and the one after it, over the same 145 commits, differ in
+  one finding. A counter that starts at 0, is counted up in a loop and is never looked at was no longer told, because the repair took every `x += …` for a
+  reading of `x`. It is one only when x may be somebody else's list (`dataflow.grown`). The other way round, "every result is read"
+  was ticked over such a counter when it had been there before; the line that counts is not a reader now.
+
+**At the end of 2026-12-30**: Python 904 tests (2 skipped), JS 255, acceptance 38 of 38, real VS Code 1.151.1 46 of 46 checks (the
+content of the clipboard was not seen, the screen was locked), the package built. 156 commits of real history without an error. Nothing is
+committed or pushed. What was not verified is listed in `docs/HANDOFF.md`, "Now".
+
+## 2026-12-30, later: a real assistant under the eyes of the extension
+
+Until here "an assistant changes the code" was a test that writes a file. Now Codex (GPT-6.3 Astra) really does it: a copy of the demo in a
+neutral folder, a VS Code of its own (the isolated start works again), nothing pressed. The task: hold out every fourth row instead
+of every third, and report the standard error of the effect. `tests/integration/live.js`, started by `run_integration.py --live`; it writes down
+what happened and when. Three runs; each one before the last failed for a reason worth knowing.
+
+| At second (third run) | |
+|---|---|
+| 4 | the assistant starts |
+| 32 to 33 | it writes two files |
+| 37 | the page opens by itself: 2 functions, 1 to look at, no run on this code |
+| 37 | repeating the call is turned on (set by the test: the dialog is for a person) |
+| 42 | the call has run on the new code |
+| 44 | the status bar says 2 to look at: `effect` was 4.375 and is None |
+| 46 | the assistant ends, with a report that says the same |
+
+What it showed that no test had:
+
+- *The change was correct and the result was gone.* Every fourth row holds only treated ones, so there is nothing to compare with. The page had that in a table, as
+  "other". It is a finding now (`result-empty`), and so is a call that went through before and stops now (`run-fails`).
+- *An edit that was never run.* In the second run Codex edited a file again 0.7 seconds after the repeated call had ended. Review 14
+  had made all writes around a run count as the run's own. They are looked at again now when the call has ended, twice in a row at most, so that a program that
+  rewrites its own files does not go round for ever.
+- *A yes that did nothing.* Whoever turns the repeated run on is looking at a change that has not been run. It runs now.
+- *Two sentences that were not true.* "The report does not say so" was told of `TEST_EVERY = 4` though the report said "every fourth row", and of
+  `analyze` though it named `effect_se`. Numbers in words are read now, a new name in a function stands for its change, and the sentence claims
+  only what was looked at: nothing in the report *names* it.
+- *Numbers that could have been confirmed.* "18 training rows and 6 test rows" stood unchecked beside a run that gave 18 and 6. They are looked up there. A value
+  given by name that the run did not give is told (`report-value`), also when it is the one from before the change.
+- *A step that did not run.* "No kept run shows analyze" was said though a run went through it. It names the step now: the one that works out the effect.
+- *A loop counted once too often*: `for row in test` was run "7 times" over 6 rows.
+
+**What the page says first.** Looking at the picture of that change as somebody who has ten seconds: the headline said "Nothing wrong was found
+by reading. 2 places are worth a look", and the one thing that matters stood in the fourth row of a table. What a run showed is the first sentence now
+("The same call has no value any more for `effect` (4.375 → None)"), on the page, in the tip of the status bar and in the text for an assistant. Working on it
+showed something worse: had the run come to every changed step, the verdict would have been "Holds, and nothing speaks against it" over a
+result that is gone. A result without a value, or a call that stops, now keeps a change at "Cannot tell" at best. Smaller things: "ran 1 times, now 0" is
+"ran before (1×), not now", and the last line of the page no longer says "nothing was run" under a table of what runs gave.
+
+The change is kept as an example: `tools/check.html?data=live`, with the task and the report as they were, and a picture in the README. In a first version the README said
+that the assistant's report had been silent about the lost result. I read the report again: it says so plainly. The text was put right.
+
+**At the end**: Python 916 tests (2 skipped), JS 258, acceptance 38 of 38, real VS Code 1.151.1 46 of 46, and a fourth run with Codex, 3 of 3: two files
+written at second 32, the page open at 36, the call run on the new code at 41, the lost value in the status bar at 43 and first on the page. The package is built from this
+code. Six files had been saved with other line ends than they have in Git, which made the whole of each look changed; they are back. 293 files
+that Git would take were searched for private names and local paths: none. Nothing is committed or pushed.
+
+## 2026-12-30, evening: the first change has two sides
+
+The goal asked to go on. I took a commit of a real library as if an assistant had just made it, in a clone, and looked at the page as
+its owner would. It said what had changed and had nothing to say about results: there was no kept run, and all it offered was to record one, which would
+show something after the *next* change. The owner had asked for the real results of the code after every change, so this was the largest gap.
+
+**What was built**: `flowreview_record.py --beside`, *Run it before and after…* on the page. One question, then the same call is made on the folder and on the
+version before the change, laid out in the temporary folder.
+
+| Decision | Why |
+|---|---|
+| A test of the project is the call, where nobody gave another | A library has no entry that could be started by itself. Its tests are calls somebody thought about, with their data |
+| What a test *got from the project* is its result | A test gives nothing back |
+| The tests are those of today on both sides | Here the test is the call, and a call has to be the same on both |
+| Seeds are set, and the present code is run a second time | What differs from run to run is not the change's doing, and is said to be so |
+| It never starts without a yes | It executes the project |
+
+**What real projects showed**, each repaired:
+
+- *A false "Holds", the worst thing this tool can say.* On a small metrics library I took out the two lines that treat equal scores together. The first test tried failed
+  because of it. The tool passed it over, took the next one, which passed, and said "Holds, and nothing speaks against it". Every test that comes to the change is
+  run on both versions now, and one that passed before and fails now is the one that is kept. The same page now says "does not hold", with the measure going from 0 to 0.167.
+- *Its packages were not found.* They lie in `src` in a folder of the repository and were never installed. Reading had found them, running had not.
+- *Its result was one line of text, cut off.* It was a dataclass with 25 numbers in it. Results with named parts are told part by part now. One number of NumPy was
+  shown as "float64 array scalar", and a tensor could not be compared at all. NaN was not recognised as a lost value.
+- *A test that fails on both sides for a reason of its own* (an old NumPy name) still shows the values it had got by then, and decides nothing.
+- *The page did not hear of runs in a store outside the window's folders.* Found by the check in real VS Code.
+
+- *Looking at a mock is calling it.* Tests use stand-ins that have every method one asks for and count the calls. The recorder no longer looks into them:
+  it would have changed what the test then asserts. Found by thinking about the repair for tensors, before anybody met it.
+
+**A mistake of mine outside this project.** A clone failed, so the `cd` into it failed too, and the `git remote remove origin` behind it on the same line ran in the
+repository around the scratch folder, which is no part of this project. Its remote was gone; commits, branches and files were untouched. I found the address in
+that repository's own records, told the owner, and put the remote and its tracking reference back after they said yes. Since then a failed `cd` ends the command and
+every git command that writes names its repository.
+
+**At the end of the evening**: Python 935 tests (2 skipped), JS 260, acceptance 38 of 38, real VS Code 1.151.1 46 of 46 (this time the clipboard
+could be read back), the package built. Nothing is committed or pushed.
+
+## 2026-12-30, night: the first use, with a real assistant
+
+The goal asked to go on. No real assistant had changed code since one call could be made on both versions, so I rehearsed the first use: a copy of the demo with **no
+kept run** and one ordinary test, Codex (GPT-6.3 Astra) on a task, the button pressed when it is done. Two tasks: a refactoring that must change nothing, and a
+feature that must (`run_integration.py --live <codex> --first refactor|feature`).
+
+Both rehearsals passed at the first try. Then I read what the page had shown, and both pages were poor:
+
+| What the page did | Why | Now |
+|---|---|---|
+| After the refactoring every number was the same, and the page did not say so | The test writes into a `TemporaryDirectory`. Its name is random, so a function that gives a path back gave "something else each time" | Temporary files get the same names in every recorded test, in a folder of its own that is emptied before and after. What differs from run to run no longer hides that the rest is the same: it is named and not counted |
+| After the feature the page showed the numbers of a toy test | Codex had written three tests of its own. They call the changed function themselves, so they were "nearest" and took all three places. The test that was there before, by which the effect goes from 4.375 to None, was not tried | Tests that were there before go first. One place is kept for a test that came with the change |
+
+The second matters more than it looks. The owner's sentence for this tool is that rules hedge what is generated. A test the assistant wrote along with its change is
+generated too, and it was written to pass. So the page says it where such a test is shown ("This test came with the change…"), and where passing tests are counted
+("3 of the tests that passed were written or edited with the change").
+
+Rehearsed again, with the checks made strict about it: after the refactoring the summary ends with "The same call gives the same as before the change"; after the feature
+its first sentence is "The same call has no value any more for `got.effect` (4.375 → None)". That time Codex had also edited the earlier test, and the page said that too.
+The picture of that page showed one more thing. Codex had made the earlier test expect `None`. On the version before the change it therefore fails, and the page said in red
+"The run from before failed", as if the old code were broken. It says now that the test, as it is written now, passes on this code and not on the version before.
+
+**A rule from my own mistake.** For the sentence about the same call I wrote a helper `_alike(result)` into `changecheck.py`. The file had an `_alike(a, b)` 1,300 lines
+above. Python takes the last, so every change with a renamed function stopped the check. The quick tests passed; one test of the whole suite failed, 16 minutes
+later. That is a mistake an assistant makes easily, and FlowReview itself had nothing to say about it: I tried it on the same case in small. It has now: the name was taken
+(`look`), and a call that does not fit the new definition is `wrong`, where nothing that ran in between could have got the first.
+
+Tried on real code before it stayed: 26,863 files of installed packages, 11 found, all of them real doubles, most of them tests that are never run. The trial also showed a
+**false "wrong" of an older rule**: `with pytest.raises(TypeError): f(1, role=2)` was told as a call that does not fit. An assistant that adds such a test would
+have got "does not hold" for it. Errors that a test waits for are left alone now. Over four large libraries (3,097 files) the rule about calls says nothing.
+
+The lesson for the rehearsals: a check that asks whether something is on the page is not a check of whether the page says what matters.
+
+**At the end of the night**: Python 952 tests (2 skipped), JS 260, acceptance 38 of 38, real VS Code 1.151.1 46 of 46, both rehearsals with Codex on the final code 3 of 3,
+the package built. Nothing is committed or pushed.
+
+**What the owner decided** (2026-12-30, 22:16, asked with two questions): "提交并推送 (Recommended)" and "帮我安装 (Recommended)". The package was installed into VS Code (every file
+in it compared with the package: the same, but for the note VS Code adds to `package.json`). Before the push all 38 new or changed pictures were looked at, and the text of
+every file searched for paths, addresses, keys and private names. What was said here about the owner's own folders was made neutral.

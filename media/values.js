@@ -74,6 +74,8 @@
     if (!ov) return note(ctx.hasRuns ? t('No run is shown. Pick a run to see values.') : t('No run record for this graph version, so no values.'));
     if (!ov.applies) return note(t('The run shown belongs to another graph version.'));
     const o = ov.nodes[nodeId];
+    const uncertain = o?.unproven && t('The record cannot tell whether this was entered or only tested.');
+    if (uncertain && o.state !== 'observed') return note(uncertain);
     if (!o || o.state === 'unobserved') return note(t('No observation was recorded for this step.'));
     if (o.state === 'not-executed') return note(t('not executed in this run'), 'notrun');
     const first = o.outputs || {};
@@ -91,6 +93,7 @@
     if (o.count > 1 && o.outputsTruncated) head = t('ran {n} times, values of an early pass', { n: o.count });
     if (failed) head = t('failed');
     if (!rows.length && !failed) head = o.count > 1 ? t('ran {n} times, no values recorded', { n: o.count }) : t('ran once, no values recorded');
+    if (uncertain) head = uncertain;
     const p = { kind: 'values', cls: failed ? 'failed' : '', head, rows, more: Math.max(0, names.length - V.maxRows), note: null };
     if (failed && o.error) p.rows.unshift({ name: t('error'), meta: '', a: String(o.error).split('\n').pop(), extra: '', b: null, differs: true, tip: String(o.error) });
     return p;
@@ -100,17 +103,27 @@
     const row = ctx.rowsByNode.get(nodeId);
     if (!row || (!row.a && !row.b)) return note(t('No observation was recorded for this step.'));
     const differing = new Set((row.diffs || []).filter((d) => d.state === 'different').map((d) => d.name));
+    // the same the first time and something else later: the last value kept is the one to show
+    const later = {};
+    for (const d of row.diffs || []) if (d.kind === 'later') later[d.name] = d;
     const names = [];
     for (const side of [row.a, row.b]) for (const name of Object.keys((side && side.outputs) || {})) if (names.indexOf(name) < 0) names.push(name);
     names.sort((p, q) => (differing.has(q) ? 1 : 0) - (differing.has(p) ? 1 : 0)); // what differs comes first
     const rows = [];
     for (const name of names.slice(0, V.maxRows)) {
-      const a = row.a && row.a.outputs ? row.a.outputs[name] : null;
-      const b = row.b && row.b.outputs ? row.b.outputs[name] : null;
+      const d = later[name];
+      const a = d && d.last ? d.last[0] : row.a && row.a.outputs ? row.a.outputs[name] : null;
+      const b = d && d.last ? d.last[1] : row.b && row.b.outputs ? row.b.outputs[name] : null;
       const differs = differing.has(name);
-      const both = !(differs || !a || !b); // one value stands for both runs
+      // one value stands for both runs only where both are known to be it: two digests, the same.
+      // Without them what is shown is two shortened texts, and B may be something else.
+      const both = !differs && !!(a && b && a.digest && b.digest && a.digest === b.digest);
+      if (d && !d.last) {
+        rows.push({ name: shown(name), a: a ? text(a) : '–', b: t('differs in a later pass; no value of it was kept'), extra: '', differs, meta: '', metaA: meta(a), metaB: '', tip: t('the same the first time; it differs in a later execution, of which no value was kept'), imgA: null, imgB: null });
+        continue;
+      }
       rows.push({
-        name: shown(name), a: a ? text(a) : '–', b: both ? null : b ? text(b) : '–', extra: '', differs,
+        name: shown(name) + (d ? ' ' + t('(a later pass)') : ''), a: a ? text(a) : '–', b: both ? null : b ? text(b) : '–', extra: '', differs,
         // two long values can differ past the point where they are cut: their sizes are shown side by side too
         meta: both ? meta(b || a) : '', metaA: both ? '' : meta(a), metaB: both ? '' : meta(b),
         tip: 'A: ' + (a ? text(a) : '–') + '\nB: ' + (b ? text(b) : '–'),

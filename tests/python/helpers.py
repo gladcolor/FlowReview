@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +13,11 @@ PYDIR = os.path.join(REPO, "python")
 CLI = os.path.join(PYDIR, "flowreview_cli.py")
 if PYDIR not in sys.path:
     sys.path.insert(0, PYDIR)
+TOOLS = os.path.join(REPO, "tools")
+if TOOLS not in sys.path:
+    sys.path.append(TOOLS)
+
+from tidy import remove_tree          # noqa: E402  (a scratch folder that is really gone)
 
 
 def write_files(root, files):
@@ -44,7 +48,7 @@ class ProjectCase(unittest.TestCase):
             os.environ.pop("GIT_CEILING_DIRECTORIES", None)
         else:
             os.environ["GIT_CEILING_DIRECTORIES"] = self._ceiling
-        shutil.rmtree(self._base, ignore_errors=True)
+        remove_tree(self._base)
 
     def write(self, files):
         write_files(self.root, files)

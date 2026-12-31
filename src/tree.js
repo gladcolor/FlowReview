@@ -38,6 +38,13 @@ class EntriesTree {
     if (entries.length) {
       const roots = Array.from(new Set(entries.map((e) => e.root)));
       for (const root of roots) {
+        const change = new vscode.TreeItem('What changed', vscode.TreeItemCollapsibleState.None);
+        change.description = manyRoots ? path.basename(root) : 'the quick check, by rules';
+        change.iconPath = new vscode.ThemeIcon('checklist');
+        change.tooltip = 'What the folder does differently from the last commit, and what speaks against it. Nothing is run.';
+        change.command = { command: 'flowReview.checkChange', title: 'Check What Changed', arguments: [root] };
+        change.contextValue = 'check';
+        tops.push(change);
         const over = new vscode.TreeItem('Project overview', vscode.TreeItemCollapsibleState.None);
         over.description = manyRoots ? path.basename(root) : 'entries, inputs, outputs, behaviour';
         over.iconPath = new vscode.ThemeIcon('compass');

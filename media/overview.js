@@ -206,6 +206,22 @@
       add(more, small);
       startBody.push(more);
     }
+    // what is being changed: the requests made on the graph that are still open, wherever they are
+    const asked = state.requests || [];
+    if (asked.length) {
+      const words = { asked: 'asked', handed: 'with an assistant', reported: 'reported done, step unchanged', nearby: 'changed nearby', changed: 'changed, not yet verified', observed: 'changed and observed', lost: 'step not found' };
+      const list = h('ul', { class: 'ov-work' });
+      for (const r of asked) {
+        const where = r.target.type === 'node' ? r.target.label || r.target.id : t('the whole flow');
+        add(list, h('li', null, h('button', { class: 'ov-ask', type: 'button', title: t('Open its flow at this step'), onclick: () => post({ type: 'openRequest', entry: r.entry, node: r.target.type === 'node' ? r.target.id : null }) },
+          h('span', { class: 'tag rq-state rq-' + r.state, text: r.state === 'handed' && r.handoff ? t('with {who}', { who: r.handoff.to }) : t(words[r.state] || r.state) }),
+          h('span', { class: 'ov-ask-text', text: r.content.split('\n')[0] }),
+          h('span', { class: 'ov-ask-where' }, h('code', { text: where }), ' ', t('in') + ' ' + r.entry))));
+      }
+      add(wrap, h('section', { class: 'ov-sec', id: 'ov-work' }, h('h2', { text: t('What is being changed') }),
+        h('p', { class: 'ov-hint', text: t('Changes asked for on the graph, and how far each has got. Nobody edits code here: an assistant is handed a request, and the graph shows what became of it.') }), list));
+    }
+
     add(wrap, section('entries', t('Where it starts'), t('Functions that the project itself never calls, and what its scripts run. Click one to see its flow.'), entries.length ? startBody : h('p', { class: 'muted', text: t('No function was found.') })));
 
     // what it takes in
@@ -257,6 +273,7 @@
     const msg = event.data;
     if (!msg || !msg.type) return;
     if (msg.type === 'overview') {
+      state.requests = msg.requests || [];
       state.data = msg.data;
       state.settings = msg.settings || {};
       state.error = null;

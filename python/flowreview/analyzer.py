@@ -690,6 +690,13 @@ class _FlowBuilder:
 
     def _block(self, stmts, block_path, parent):
         top = self.script and parent == self.root["id"]
+        # A continued test can end on its first statement's line. The AST's
+        # column is a UTF-8 byte offset. Keep that fact even for a saved graph.
+        if stmts and self.nodes[parent]["kind"] in ("arm", "loop", "with"):
+            first = stmts[0]
+            prefix = self.module.lines[first.lineno - 1].encode("utf-8")[:first.col_offset]
+            if prefix.rstrip().endswith(b":"):
+                self.nodes[parent]["bodySharesLine"] = first.lineno
         live = [s for s in stmts if not self._skippable(s, top)]
         if not live:
             return
@@ -1941,9 +1948,45 @@ class Analyzer:
             add("data", src, dst, ", ".join(names), "def-use", vars=list(names))
 
     # -- digests -------------------------------------------------------------
+    def _bound(self, b, node):
+        """The imported names a step uses and what each is bound to. The step's text does not
+        say this, and `from statistics import mean as median` changes what it does."""
+        out = {}
+        names, first = node.get("_names") or (), b.scope
+        if node is b.root and b.func is not None:
+            # a default and a decorator are worked out where the function is defined, once, with
+            # the names of that place: `def run(x, f=median)` does what `median` is bound to there
+            usage, fnode = _Usage(), b.func.node
+            for part in list(fnode.decorator_list) + list(fnode.args.defaults) \
+                    + [d for d in fnode.args.kw_defaults if d is not None]:
+                usage.visit(part)
+            names, first = usage.reads, b.scope.outer
+        for name in names:
+            if "." in name:
+                continue
+            binding, scope = None, first
+            while scope is not None:
+                if name in scope.local_imports:
+                    binding = scope.local_imports[name]
+                    break
+                if scope.is_local(name):
+                    break                      # a variable of that name hides the import
+                scope = scope.outer
+            else:
+                binding = b.module.imports.get(name)
+            if binding is not None:
+                where = binding.module if binding.module is not None else binding.raw
+                out[name] = "%s.%s" % (where, binding.name) if binding.name and binding.module is not None \
+                    else where
+        return out
+
     def _digests(self):
         for b in self.builders.values():
             for node in b.nodes.values():
+                bound = self._bound(b, node)
+                if bound:
+                    node["imports"] = dict(sorted(bound.items()))
+                node["digest"]["imports"] = sha(canonical_json(sorted(bound.items()))) if bound else ""
                 own = node["_own"]
                 if node["kind"] == "entry" and b.func is None:
                     code = "script"
@@ -1959,6 +2002,7 @@ class Analyzer:
                     for p in node["params"] if p["origin"] in ("constant", "env"))
                 node["digest"]["params"] = sha(canonical_json(knobs)) if knobs else ""
         memo = {}
+        bound = {}                # the same walk over what the names mean: `importsAll`
         active = set()
 
         def flow_digest(fid):
@@ -1971,20 +2015,27 @@ class Analyzer:
             value = impl(b, b.root)
             active.discard(fid)
             memo[fid] = value
+            bound[fid] = b.root["digest"]["importsAll"]
             return value
 
         def impl(b, node):
             parts = [node["digest"]["code"], node["digest"]["params"]]
+            names = [node["digest"]["imports"]] if node["digest"]["imports"] else []
             if node["kind"] == "group":
                 parts = []        # a group's digest is just its members, in order
+                names = []
             for kid in node["_children"]:
                 child = impl(b, b.nodes[kid])
                 if b.nodes[kid]["kind"] == "group":
                     parts.extend(b.nodes[kid]["_member_digests"])
+                    names.extend(b.nodes[kid]["_member_imports"])
                 else:
                     parts.append(child)
+                    if b.nodes[kid]["digest"]["importsAll"]:
+                        names.append(kid + ":" + b.nodes[kid]["digest"]["importsAll"])
             if node["kind"] == "group":
                 node["_member_digests"] = list(parts)
+                node["_member_imports"] = list(names)
             callee = set()
             for call in node["calls"]:
                 if call.get("flow"):
@@ -1993,14 +2044,20 @@ class Analyzer:
                     callee.add(f)
             for fid in sorted(callee):
                 parts.append("call:" + flow_digest(fid))
+                inner = bound.get(fid, "cycle:" + fid if fid in active else "")
+                if inner:
+                    names.append("call:" + inner)
             value = sha("\n".join(parts))
             node["digest"]["impl"] = value
+            # empty where nothing in the step, in what it holds or in what it calls uses an import
+            node["digest"]["importsAll"] = sha("\n".join(names)) if names else ""
             return value
 
         for fid in self.builders:
             flow_digest(fid)
         # cycles: nodes visited while a flow was "active" already carry a digest
         self.flow_digests = memo
+        self.flow_imports = bound
 
     # -- output --------------------------------------------------------------
     def _assemble(self, entry_key, entry_kind, relpath, qualname, entry_fid, edges):
@@ -2041,6 +2098,7 @@ class Analyzer:
                 "guards": guards,
                 "callers": sorted(set(callers.get(b.root["id"], []))),
                 "digest": self.flow_digests.get(fid, ""),
+                "imports": self.flow_imports.get(fid, ""),
                 "stats": {"nodes": len(b.nodes)},
             }
             if func is None:
@@ -2074,6 +2132,12 @@ class Analyzer:
                             for n in nodes if n["kind"] != "group"),
             "edges": [e["id"] for e in edges],
         }
+        # what the names in a step are bound to is part of what the step is; a graph in which
+        # no step uses an import keeps the version it had before this was noted
+        names = sorted((n["id"], n["digest"]["imports"]) for n in nodes
+                       if n["kind"] != "group" and n["digest"].get("imports"))
+        if names:
+            basis["imports"] = names
         graph_version = "g_" + sha(canonical_json(basis), 12)
         level_rank = {"error": 0, "warning": 1, "info": 2}
         diagnostics = sorted(self.diagnostics,

@@ -19,6 +19,9 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from tidy import remove_tree          # noqa: E402  (a scratch folder that is really gone)
 CLI = os.path.join(REPO, "python", "flowreview_cli.py")
 ENTRY = "run_analysis.py::main"
 QUESTION = "测试集是否参与估计？ (Does the test set take part in the estimate?)"
@@ -381,7 +384,7 @@ class Acceptance:
             os.environ.pop("GIT_CEILING_DIRECTORIES", None)
         else:
             os.environ["GIT_CEILING_DIRECTORIES"] = self._ceiling
-        shutil.rmtree(self.base, ignore_errors=True)
+        remove_tree(self.base)
 
 
 def run(verbose=False, keep=False):

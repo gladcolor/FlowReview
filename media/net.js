@@ -55,6 +55,7 @@
     wData: 2, // a step right below a step it takes data from
     wEnd: 1, // a step and the long edge that leaves or reaches it
     wOrder: 1, // a step and the next one in execution order
+    wHome: 0.3, // bundled: a step and its place in a row centred under the container's card
   };
 
   /**
@@ -221,8 +222,15 @@
       if (h.rt === h.rs + 1) {
         // bundled, what comes out of a region does so at its line, at one side: the regions
         // are lined up on their own cards all the same, so that the flow reads straight down
-        if (bus) tie(s, h.s ? h.s.ax : head.ax, t, h.t.ax, h.link.pairs.length ? N.wData : N.wOrder);
-        else tie(s, leaves(h.s, h.key), t, reaches(h.t, h.key, h.own), h.link.pairs.length ? N.wData : N.wOrder);
+        if (bus) {
+          // From the last step of one row to the first of the next, the order of execution is a
+          // carriage return, not a reason to stand under each other: on real code (a dozen
+          // independent statements, two to a row) it walked every row one card further right.
+          // What hands on data pulls, and so do two steps that are alone in their rows.
+          const data = h.link.pairs.length > 0;
+          const lone = rows[h.rs].items.length === 1 && rows[h.rt].items.length === 1;
+          if (data || lone) tie(s, h.s ? h.s.ax : head.ax, t, h.t.ax, data ? N.wData : N.wOrder);
+        } else tie(s, leaves(h.s, h.key), t, reaches(h.t, h.key, h.own), h.link.pairs.length ? N.wData : N.wOrder);
       } else if (!bus) {
         tie(s, leaves(h.s, h.key), slot(h.key, h.rs + 1), 0, N.wEnd);
         tie(slot(h.key, h.rt - 1), 0, t, reaches(h.t, h.key, h.own), N.wEnd);
@@ -249,7 +257,10 @@
       const a = its[0];
       const b = its[its.length - 1];
       const mid = (a.x - a.w / 2 + b.x + b.w / 2) / 2;
-      for (const it of its) it.x -= mid;
+      for (const it of its) {
+        it.x -= mid;
+        it.home = it.x; // where it stands when nothing pulls it: its row centred
+      }
     };
     /** Put the items of a row as near as the order allows to where their neighbours pull them. */
     const settle = (row, up, down) => {
@@ -262,6 +273,13 @@
         if (i) off += sep(its[i - 1], its[i]);
         offs.push(off);
         const p = pull(its[i], up, down);
+        if (bus && p) {
+          // bundled: a step also keeps to its place in the centred row, so that a chain of
+          // one-sided pulls does not carry the rows off to one side
+          t.push((p.x * p.w + its[i].home * N.wHome) / (p.w + N.wHome) - off);
+          w.push(p.w + N.wHome);
+          continue;
+        }
         t.push((p ? p.x : its[i].x) - off);
         w.push(p ? p.w : 0.02); // nothing pulls on it from that side: it stays, but gives way
       }

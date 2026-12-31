@@ -12,6 +12,7 @@ Install the result with:  code --install-extension dist/flow-review-<version>.vs
 
 import json
 import os
+import re
 import sys
 import zipfile
 from xml.sax.saxutils import escape
@@ -20,7 +21,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: what ships. Everything else in the repository (tests, tools, docs, examples) stays out.
 INCLUDE_FILES = ["package.json", "README.md", "LICENSE", "CHANGELOG.md"]
-INCLUDE_DIRS = {"src": (".js",), "media": (".js", ".css", ".svg", ".png"), "python": (".py", ".toml")}
+INCLUDE_DIRS = {"src": (".js",), "media": (".js", ".css", ".svg", ".png", ".md"), "python": (".py", ".toml")}
 EXCLUDE_DIR_NAMES = {"__pycache__", ".flowreview"}
 
 CONTENT_TYPES = {
@@ -44,6 +45,10 @@ def collect():
                 if filename.endswith(exts):
                     full = os.path.join(dirpath, filename)
                     files.append((os.path.relpath(full, REPO).replace(os.sep, "/"), full))
+    # the page of the extension shows the README: the pictures in it have to be there
+    with open(os.path.join(REPO, "README.md"), encoding="utf-8") as f:
+        for name in re.findall(r"!\[[^\]]*\]\((docs/screenshots/[\w.-]+\.png)\)", f.read()):
+            files.append((name, os.path.join(REPO, name)))
     return files
 
 

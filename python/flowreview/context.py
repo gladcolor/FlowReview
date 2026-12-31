@@ -120,7 +120,9 @@ def resolve(store, token):
             else:
                 changed = rtype == "node" and (
                     counterpart["digest"].get("code") != obj["digest"].get("code") or
-                    counterpart["digest"].get("params") != obj["digest"].get("params"))
+                    counterpart["digest"].get("params") != obj["digest"].get("params") or
+                    ("imports" in counterpart["digest"] and "imports" in obj["digest"]
+                     and counterpart["digest"]["imports"] != obj["digest"]["imports"]))
                 out["current"] = {"exists": True, "changed": bool(changed)}
                 out["message"] = ("refers to historical graph %s; the %s still exists in the current "
                                   "graph %s%s" % (version, rtype, current,
@@ -149,7 +151,7 @@ def resolve(store, token):
         if link.get("state") == "unlinked":
             out["message"] = "this run is not tied to a graph version: %s" % link.get("reason")
         if rtype == "obs":
-            obs = runs.observed_nodes(rec).get(node_id)
+            obs = runs.reached_nodes(rec, store.load_snapshot(link.get("graphVersion"))).get(node_id)
             out["nodeId"] = node_id
             if obs is None:
                 out["status"] = "missing"
@@ -192,7 +194,7 @@ def _fmt_value(summary, limit=160):
     elif summary.get("len") is not None:
         extra.append("len=%s" % summary["len"])
     if summary.get("digest"):
-        extra.append("digest=%s" % str(summary["digest"])[:12])
+        extra.append("digest=%s" % str(summary["digest"]).split(":", 1)[-1][:12])
     return text + (" (%s)" % ", ".join(extra) if extra else "")
 
 
@@ -323,6 +325,9 @@ def build(store, entry_key, selection, question="", run_ids=None, options=None, 
                 if item.get("paramChanges"):
                     for ch in item["paramChanges"]:
                         lines.append("  - parameter `%s`: %r -> %r" % (ch["name"], ch["before"], ch["after"]))
+                for ch in item.get("importChanges") or []:
+                    lines.append("  - the name `%s` is now bound to `%s` (it was `%s`); the step's text "
+                                 "is as it was" % (ch["name"], ch["after"], ch["before"]))
                 if item.get("codeBefore") is not None and opts["includeCode"]:
                     lines += ["  - code at baseline:", "", "```python"]
                     lines += item["codeBefore"].split("\n")[:opts["maxCodeLines"]]
@@ -366,6 +371,9 @@ def build(store, entry_key, selection, question="", run_ids=None, options=None, 
                         lines.append("  - `%s`, last recorded value = %s" % (name, _fmt_value(summary)))
                 continue
             state = ov["nodes"].get(sid, {"state": "unobserved"})
+            if state.get("unproven"):
+                lines.append("- Run %s (%s): %s." % (tag, rec.get("label", ""), runs.UNPROVEN))
+                continue
             if state["state"] == "observed":
                 observed_any = True
                 lines.append("- Run %s (%s): observed, status %s, executed %s time(s) %s" % (
@@ -383,7 +391,7 @@ def build(store, entry_key, selection, question="", run_ids=None, options=None, 
         if run_records and not observed_any:
             gaps.append("%s has no observation in the selected run(s) for this graph version." % ref(sid))
         if not run_records:
-            known = query.observed_by_node(query._runs_for_entry(store, entry_key), version).get(sid)
+            known = query.observed_by_node(query._runs_for_entry(store, entry_key), version, snapshot).get(sid)
             if known:
                 lines.append("- Run evidence available (not included): %s"
                              % ", ".join(format_ref("run", r) for r in known))

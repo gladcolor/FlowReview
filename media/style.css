@@ -107,6 +107,14 @@ select.in { max-width: 100%; }
 .banner { padding: 5px 10px; border-bottom: 1px solid var(--line-soft); }
 .banner.hist { background: color-mix(in srgb, var(--human) 16%, transparent); }
 .banner.fail { background: color-mix(in srgb, var(--err) 18%, transparent); }
+.banner.marks { background: color-mix(in srgb, var(--changed) 14%, transparent); }
+/* a step one change request changed ("Show on the graph"): a frame around the card, solid on the
+   one being looked at. A frame of its own, so that it shows whatever else the card says
+   (selected, a data neighbour, a search hit). */
+.nd.marked::after {
+  content: ""; position: absolute; inset: -7px; border: 2px dashed var(--changed); border-radius: 10px; pointer-events: none;
+}
+.nd.marked-now::after { border-style: solid; border-width: 3px; inset: -8px; }
 .toast {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: 70%;
   background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 6px 12px;
@@ -399,6 +407,111 @@ select.in { max-width: 100%; }
 .ge.dim, .ge.data.far.dim { opacity: 0.2; }
 .ge:hover { stroke-width: 2.8; opacity: 1; }
 .ge-plate { fill: var(--bg); pointer-events: none; }
+
+/* checks: accepted behaviour, and how it did when last run again */
+.tag.ck-state { border: 1px solid transparent; }
+.tag.ck-pass { color: var(--bg); background: var(--observed); }
+.tag.ck-fail, .tag.ck-error { color: var(--bg); background: var(--removed); }
+.tag.ck-unproven, .tag.ck-not-reached, .tag.ck-stale, .tag.ck-not-comparable { color: var(--changed); border-color: color-mix(in srgb, var(--changed) 60%, transparent); background: transparent; }
+.tag.ck-not-run { color: var(--muted); border-color: var(--line); background: transparent; }
+.m.chk, .m.rul { font-size: 11px; line-height: 1; padding: 0 2px; color: var(--muted); }
+.m.chk.ck-pass, .m.rul.ck-pass { color: var(--observed); }
+.m.chk.ck-fail, .m.chk.ck-error, .m.rul.ck-fail, .m.rul.ck-error { color: var(--removed); }
+.m.chk.ck-unproven, .m.rul.ck-unproven, .m.chk.ck-stale, .m.chk.ck-not-reached, .m.chk.ck-not-comparable,
+.m.rul.ck-stale, .m.rul.ck-not-reached, .m.rul.ck-not-comparable { color: var(--changed); }
+/* a scenario: a way to run the entry that was kept; its call, the steps it is kept to reach, the form that keeps one */
+.list.records > .record.scenario { border-left: 2px solid color-mix(in srgb, var(--fg) 30%, transparent); padding-left: 9px; }
+.list.records > .record.scenario.sc-ok { border-left-color: var(--observed); }
+.list.records > .record.scenario.sc-failed { border-left-color: var(--removed); }
+.list.records > .record.scenario.sc-not-reached, .list.records > .record.scenario.sc-stale,
+.list.records > .record.scenario.sc-not-known, .list.records > .record.scenario.sc-other-files { border-left-color: var(--changed); }
+.sc-call { padding: 2px 0; overflow-wrap: anywhere; }
+.sc-reach { margin: 1px 0 3px; }
+/* the mark stays beside a long step name, which wraps on its own (a button would move to the next line whole) */
+.sc-reach .sc-step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.sc-reach .sc-step .plan-mark { flex: none; }
+.sc-reach .sc-name { display: flex; flex: 0 0 100%; gap: 4px; align-items: baseline; min-width: 0; }
+.sc-reach .sc-name .node-link, .sc-reach .sc-name code { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.sc-problem { margin: 2px 0; overflow-wrap: anywhere; }
+.sc-new { margin: 6px 0 2px; padding: 6px 8px; border-left: 2px solid var(--link); }
+.sc-new label { display: flex; align-items: baseline; gap: 6px; margin: 4px 0; }
+.sc-new label .in { flex: 1; min-width: 0; }
+.sc-new .sc-pick { gap: 5px; margin: 2px 0; overflow-wrap: anywhere; }
+.sc-new .row { margin-top: 6px; }
+/* a rule: the two calls it was stated on, one under the other; the form that states one */
+.rule-call { padding-left: 2px; overflow-wrap: anywhere; }
+.rule-new .form { margin-top: 6px; }
+.imp-change { margin: 2px 0; overflow-wrap: anywhere; }
+
+/* the project page: the changes that are asked for */
+.ov-work { list-style: none; margin: 0; padding: 0; }
+.ov-work li { margin: 0 0 6px; }
+.ov-ask { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; width: 100%; text-align: left; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
+.ov-ask:hover { border-color: var(--link); }
+.ov-ask-where { grid-column: 2; color: var(--muted); font-size: 11.5px; }
+
+/* read as behaviour: what a step does in the text face, its code under it in the code face */
+.nd.says > .hd > .ttl { font-family: var(--ui); }
+.canvas.graph .nd.says > .sub { font-family: var(--mono); font-size: 10.5px; opacity: 0.85; }
+.nd .by.ai { color: var(--ai); margin-right: 4px; font-size: 10px; }
+.nd > .sub.stale { text-decoration: underline dotted; }
+.caption-box { margin: 4px 0 8px; }
+.caption-box .cap-by { color: var(--muted); font-size: 11px; }
+.caption-box .row { margin-top: 4px; }
+
+/* change requests: how far each has got */
+.tag.rq-state { border: 1px solid transparent; }
+.tag.rq-asked, .tag.rq-handed { color: var(--fg); border-color: color-mix(in srgb, var(--fg) 40%, transparent); background: transparent; }
+.tag.rq-reported, .tag.rq-nearby, .tag.rq-lost { color: var(--changed); border-color: color-mix(in srgb, var(--changed) 60%, transparent); background: transparent; }
+.tag.rq-changed { color: var(--bg); background: var(--changed); }
+.tag.rq-observed { color: var(--bg); background: var(--observed); }
+.tag.rq-accepted, .tag.rq-withdrawn { color: var(--muted); border-color: var(--line); background: transparent; }
+.list.records > .record.request { border-left: 2px solid color-mix(in srgb, var(--fg) 30%, transparent); padding-left: 9px; }
+.list.records > .record.request.rq-changed { border-left-color: var(--changed); }
+.list.records > .record.request.rq-observed { border-left-color: var(--observed); }
+.record.request.rq-accepted, .record.request.rq-withdrawn { opacity: 0.72; }
+.rq-report { margin: 6px 0 2px; padding: 4px 8px; border-left: 2px solid var(--ai); }
+/* what the person said will settle a request, and where each thing stands */
+.rq-plan { margin: 6px 0 2px; padding: 4px 8px; border-left: 2px solid var(--changed); }
+.rq-plan.settled { border-left-color: var(--observed); }
+.rq-plan.editing { border-left-color: var(--link); }
+.rq-plan .cap .btn { margin-left: 4px; }
+.plan-items li { padding: 1px 0; overflow-wrap: anywhere; }
+.plan-mark { display: inline-block; width: 1.1em; font-weight: 600; }
+.plan-item.ok .plan-mark { color: var(--observed); }
+.plan-item.bad .plan-mark { color: var(--changed); }
+.plan-item.open .plan-mark { color: var(--muted); }
+.plan-item .btn { padding: 0 6px; }
+.plan-new .plan-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.plan-new .plan-row select { flex: 1; min-width: 0; }
+.plan-new .plan-pick { display: flex; align-items: baseline; gap: 5px; margin: 2px 0; }
+.plan-new .plan-pick .muted { font-size: 0.92em; }
+.rq-report .answer { white-space: pre-wrap; }
+.rq-diff { margin-top: 6px; }
+.rq-diff summary { cursor: pointer; color: var(--link); }
+/* what a change did to the values: steps that recorded something else, by function */
+.rq-effect .fx-in { margin-top: 6px; }
+.rq-effect .fx-val { margin: 1px 0 3px 4px; font-family: var(--mono); font-size: 0.92em; overflow-wrap: anywhere; }
+.rq-effect .fx-name { opacity: 0.75; }
+.rq-effect .fx-a { opacity: 0.7; }
+.rq-effect .fx-b { color: var(--changed); }
+.tag.rel-target { border-color: var(--link); color: var(--link); }
+.tag.rel-changed { border-color: var(--changed); color: var(--changed); }
+.tag.rel-elsewhere { border-color: var(--warn); color: var(--warn); }
+.tag.rel-other { opacity: 0.8; }
+.rq-effect .fx-other .fx-val { opacity: 0.7; }
+.rq-effect .fx-other .fx-b { color: inherit; }
+.rq-effect .fx-also { opacity: 0.6; font-size: 0.85em; cursor: help; }
+.rq-effect .fx-together { margin: 3px 0; }
+.rq-effect .fx-foreign { margin: 6px 0 2px; }
+.rq-effect .fx-foreign > summary { cursor: pointer; opacity: 0.85; }
+.rq-diff .since-theirs { opacity: 0.7; }
+.rq-files .by-run { opacity: 0.7; }
+.run-files .link { margin-right: 6px; }
+.ok-text { color: var(--observed); margin-top: 3px; }
+.m.req { font-size: 12px; line-height: 1; padding: 0 2px; border-radius: 3px; color: var(--fg); }
+.m.req.rq-changed, .m.req.rq-nearby, .m.req.rq-reported, .m.req.rq-lost { color: var(--changed); }
+.m.req.rq-observed { color: var(--observed); }
 .ge-plate.dim { opacity: 0.5; }
 .ge-label {
   font-family: var(--mono); font-size: 10.5px; fill: color-mix(in srgb, var(--fg) 55%, var(--wire)); pointer-events: none;
@@ -519,8 +632,8 @@ table.grid { border-collapse: collapse; width: 100%; }
 table.grid td, table.grid th { padding: 2px 8px 2px 0; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
 table.grid th { color: var(--muted); font-weight: 400; }
 table.grid td:first-child code { white-space: nowrap; }
-table.sbs td { width: 44%; }
-table.sbs td:first-child { width: 12%; }
+table.sbs td { width: 42%; }
+table.sbs td:first-child { width: 16%; overflow-wrap: normal; }
 table.halves td { width: 50%; padding: 4px 8px 4px 4px; }
 table.incons td { width: 33%; }
 table.incons td:first-child { width: 34%; }
@@ -641,9 +754,231 @@ body.overview-page { overflow: auto; }
 /* What is still open inside a closed node, rolled up from every level below it. */
 .m.roll { gap: 4px; padding: 0 4px; border: 1px dotted color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 7px; font-size: 10px; line-height: 14px; }
 .m.roll b { font-weight: 600; }
+.m.roll .b { color: var(--removed); }
 .m.roll .u { color: var(--warn); }
 .m.roll .p { color: var(--changed); }
 .m.roll .o { color: var(--muted); }
 .m.roll .a { color: var(--ai); }
 .m.roll .c { color: var(--human); }
 .crumbs .link.top { color: var(--fg); font-weight: 600; }
+
+/* --------------------------------------------------------- the quick check
+ * The verdict is the one loud thing on the page. Under it plain lists: what is
+ * said on the left, the place it is about on the right, and the code it rests
+ * on as it was and as it is. The verdicts differ in word and mark, not only in
+ * colour.
+ */
+.check-page { --ck: var(--warn); }
+.ck-head.fails { --ck: var(--err); }
+.ck-head.holds { --ck: var(--added); }
+.ck-head h1 { display: flex; align-items: center; gap: 12px; font-size: 30px; line-height: 1.2; margin-bottom: 8px; }
+.ck-mark {
+  flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  font-size: 19px; font-weight: 700; color: var(--ck); border: 2px solid var(--ck);
+}
+.ck-head .ov-count { margin: 0; }
+.ck-tests { margin: 4px 0 0; color: var(--muted); }
+.ck-tests b { color: var(--fg); font-weight: 600; }
+.ck-tests.failed b { color: var(--err); }
+.ck-tests.old b { color: var(--muted); font-weight: 400; }
+.ck-said { margin: 16px 0 0; }
+.ck-papers { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.ck-said h2.ck-paper { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.ck-said .ck-report { width: 100%; max-width: 78ch; resize: vertical; line-height: 1.5; }
+.ck-said.open .ov-actions { margin-top: 8px; }
+.ck-numbers { margin: 10px 0 0; color: var(--muted); max-width: 78ch; }
+.ck-numbers code, .ck-touch code { font-family: var(--mono); font-size: 11.5px; background: var(--code-bg); border-radius: 3px; padding: 0 5px; overflow-wrap: anywhere; }
+.ck-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.ck-item { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+.ck-text { grid-column: 1; margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ck-text code, .ov-about code { font-family: var(--mono); font-size: 12px; background: var(--code-bg); border-radius: 3px; padding: 0 4px; }
+.ck-item.wrong .ck-text b { color: var(--err); }
+.ck-place { grid-column: 2; grid-row: 1; margin: 0; display: grid; justify-items: end; align-content: start; }
+.ck-where { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.ck-code { grid-column: 1 / -1; margin-top: 5px; display: grid; gap: 1px; }
+.ck-code code { display: block; font-family: var(--mono); font-size: 12px; line-height: 1.5; padding: 1px 8px 1px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ck-old { background: color-mix(in srgb, var(--removed) 13%, transparent); }
+.ck-new { background: color-mix(in srgb, var(--added) 13%, transparent); }
+.ck-sign { display: inline-block; width: 22px; text-align: center; color: var(--muted); user-select: none; }
+.ck-more { padding: 8px 0; }
+.ck-func { padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.ck-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.ck-change { flex: none; min-width: 62px; color: var(--changed); }
+.ck-change.added { color: var(--added); }
+.ck-change.removed { color: var(--removed); }
+.ck-name { font-family: var(--mono); font-size: 13px; }
+.ck-quiet { margin: 12px 0 0; max-width: 84ch; overflow-wrap: anywhere; }
+.ck-touch { margin: 8px 0 0; padding-left: 104px; text-indent: -104px; }
+.ck-label { display: inline-block; width: 104px; text-indent: 0; color: var(--muted); }
+@media (max-width: 620px) {
+  .ck-item { grid-template-columns: minmax(0, 1fr); }
+  .ck-place { grid-column: 1; grid-row: auto; margin-top: 3px; }
+  .ck-touch { padding-left: 0; text-indent: 0; }
+}
+
+/* ------------------------------------------- a changed function, step by step
+ * Reads as a page of text with a margin: the lines of its values run in the
+ * margin, each step says what it does over its code, and what it really gave
+ * stands at the right. Colour says what changed; what is followed is lit and
+ * the rest steps back, so that a chain can be read without moving anything.
+ */
+.check-page .ov-wrap { max-width: 1080px; }
+.ck-nav { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 20px 0 0; padding: 9px 0; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+.ck-nav + .ov-sec { margin-top: 22px; }
+.check-page .ov-sec { scroll-margin-top: 46px; }
+.ck-say { grid-column: 1 / -1; margin: 5px 0 0; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.ck-say:empty { display: none; }
+.ck-answers { display: inline-flex; flex-wrap: wrap; gap: 0 14px; }
+
+.cf-card { margin: 16px 0 26px; border: 1px solid var(--line-soft); border-radius: 6px; padding: 12px 16px 12px; background: color-mix(in srgb, var(--surface) 45%, transparent); scroll-margin-top: 50px; }
+.cf-head h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.cf-head h3 code { font-family: var(--mono); font-size: 14.5px; }
+.cf-about { margin: 4px 0 0; font-size: 13px; max-width: 78ch; }
+.cf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 9px 0 0; }
+.cf-segs { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.cf-seg { border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; padding: 2px 11px; cursor: pointer; }
+.cf-seg:first-child { border-left: 0; }
+.cf-seg:hover { color: var(--fg); }
+.cf-seg[aria-pressed="true"] { background: var(--btn2-bg); color: var(--btn2-fg); }
+.cf-seg:focus-visible, .cf-chip:focus-visible, .cf-fold:focus-visible, .cf-pick:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.cf-only { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; }
+.cf-only input { margin: 0; accent-color: var(--btn-bg); }
+.cf-label { color: var(--muted); margin-right: 10px; }
+
+.cf-inputs { margin: 12px 0 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.cf-chip { font: inherit; color: var(--fg); border: 1px solid var(--line); border-radius: 11px; padding: 1px 10px; background: transparent; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.cf-chip:hover { border-color: var(--focus); }
+.cf-chip code { font-family: var(--mono); font-size: 12px; }
+.cf-chip .cf-is { font-family: var(--mono); font-size: 12px; }
+.cf-chip.added { border-color: var(--added); }
+.cf-chip.removed { border-color: var(--removed); border-style: dashed; color: var(--muted); }
+.cf-chip.changed { border-color: var(--changed); }
+.cf-chip.at, .cf-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--focus) 26%, transparent); border-color: var(--focus); }
+.cf-chip.up { border-color: var(--wire-in); background: color-mix(in srgb, var(--wire-in) 16%, transparent); }
+.following .cf-chip:not(.at):not(.up) { opacity: 0.45; }
+.cf-tag { color: var(--muted); font-size: 11.5px; }
+
+.cf-steps { position: relative; margin-top: 8px; padding-left: var(--gutter, 30px); }
+.cf-wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.cf-wire { fill: none; stroke: var(--wire); stroke-width: 1.2; opacity: 0.55; }
+.cf-wire.added { stroke: var(--added); opacity: 1; stroke-width: 1.6; }
+.cf-wire.removed { stroke: var(--removed); opacity: 0.85; stroke-dasharray: 3 3; }
+.cf-wire.cf-tip { fill: var(--wire); stroke: none; }
+.cf-wire.cf-tip.added { fill: var(--added); }
+.cf-wire.cf-tip.removed { fill: var(--removed); }
+.cf-wires.following .cf-wire { opacity: 0.16; }
+.cf-wires.following .cf-wire.in { stroke: var(--wire-in); opacity: 1; stroke-width: 1.8; }
+.cf-wires.following .cf-wire.out { stroke: var(--wire-out); opacity: 1; stroke-width: 1.8; }
+.cf-wires.following .cf-wire.cf-tip.in { fill: var(--wire-in); }
+.cf-wires.following .cf-wire.cf-tip.out { fill: var(--wire-out); }
+
+.cf-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 38%) 44px; column-gap: 16px; padding: 6px 6px 7px calc(10px + var(--deep, 0) * 18px); border-left: 3px solid transparent; cursor: pointer; border-radius: 0 3px 3px 0; }
+.cf-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.cf-row.added { border-left-color: var(--added); }
+.cf-row.removed { border-left-color: var(--removed); }
+.cf-row.changed, .cf-row.moved { border-left-color: var(--changed); }
+.cf-row.at { background: color-mix(in srgb, var(--focus) 20%, transparent); }
+.cf-row.up { background: color-mix(in srgb, var(--wire-in) 11%, transparent); }
+.cf-row.down { background: color-mix(in srgb, var(--wire-out) 11%, transparent); }
+.following .cf-row:not(.at):not(.up):not(.down) > .cf-what, .following .cf-row:not(.at):not(.up):not(.down) > .cf-side { opacity: 0.38; }
+.cf-says { margin: 0 0 1px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.cf-ai { display: inline-block; font-size: 10px; font-weight: 600; line-height: 14px; padding: 0 4px; margin-right: 6px; border-radius: 3px; color: var(--ai); border: 1px solid color-mix(in srgb, var(--ai) 60%, transparent); vertical-align: 1px; }
+.cf-code code { display: block; font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-says + .cf-code code { color: color-mix(in srgb, var(--fg) 72%, transparent); }
+.cf-code del, .cf-code ins { text-decoration: none; border-radius: 2px; color: var(--fg); }
+.cf-code del { background: color-mix(in srgb, var(--removed) 38%, transparent); }
+.cf-code ins { background: color-mix(in srgb, var(--added) 38%, transparent); }
+.cf-code .cf-old { color: var(--muted); }
+.cf-row.removed .cf-code code { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--removed) 70%, transparent); color: var(--muted); }
+.cf-tools { display: flex; justify-content: flex-end; align-items: flex-start; gap: 3px; }
+.cf-line { font-family: var(--mono); font-size: 11.5px; color: var(--muted); min-width: 24px; text-align: right; }
+.cf-pick { width: 14px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative; opacity: 0; }
+.cf-row:hover .cf-pick, .cf-pick:focus-visible, .cf-pick[aria-pressed="true"] { opacity: 1; }
+.cf-pick::before { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.cf-pick:hover::before { border-color: var(--link); }
+.cf-pick[aria-pressed="true"]::before { background: var(--focus); border-color: var(--focus); }
+.cf-fold { display: block; width: 100%; border: 0; border-left: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; text-align: left; padding-top: 4px; padding-bottom: 4px; }
+.cf-fold::before { content: '⋯'; margin-right: 8px; }
+
+.cf-gave p { margin: 0; }
+.cf-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; font-size: 12px; line-height: 1.5; }
+.cf-name { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+.cf-val { min-width: 0; max-width: 100%; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; }
+.cf-val code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cf-value.all .cf-val code { -webkit-line-clamp: 14; white-space: pre-wrap; }
+.cf-value.same { color: var(--muted); }
+.cf-was { color: var(--muted); }
+.cf-value.differs .cf-is code { color: var(--changed); }
+.cf-to { color: var(--muted); }
+.cf-kind, .cf-times, .cf-quiet, .cf-over { color: var(--muted); font-size: 11.5px; }
+.cf-none { color: var(--muted); }
+.cf-nums { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cf-img { display: block; max-width: 128px; max-height: 96px; image-rendering: pixelated; border: 1px solid var(--line-soft); }
+/* pictures stand beside each other, each with what it is under it */
+.cf-value.seen { align-items: flex-start; gap: 3px 9px; }
+.cf-value.seen > .cf-name { flex-basis: 100%; }
+.cf-val.seen { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 2px; }
+.cf-value.seen > .cf-to { align-self: center; }
+.cf-value.seen.differs .cf-is .cf-img { border-color: var(--changed); }
+.cf-spread { position: relative; display: inline-block; width: 76px; height: 9px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.cf-range { position: absolute; top: 2px; height: 5px; border-radius: 2px; background: var(--observed); opacity: 0.75; }
+.cf-mean { position: absolute; top: 0; width: 2px; height: 9px; margin-left: -1px; background: var(--fg); }
+.cf-error { color: var(--err); margin: 8px 0 0; overflow-wrap: anywhere; }
+.cf-back { display: flex; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line-soft); }
+.cf-back > .cf-label { flex: none; }
+.cf-told { margin: 8px 0 4px; }
+.cf-over:empty, .cf-told:empty { display: none; }
+.cf-over { margin: 6px 0 0; }
+
+.cf-found { list-style: none; margin: 5px 0 0; padding: 0; grid-column: 1 / -1; cursor: default; }
+.cf-found li { display: flex; gap: 8px; align-items: baseline; padding: 3px 9px; font-size: 12.5px; border-radius: 3px; background: color-mix(in srgb, var(--warn) 13%, transparent); }
+.cf-found li + li { margin-top: 3px; }
+.cf-found li.wrong { background: color-mix(in srgb, var(--err) 15%, transparent); }
+.cf-found li.meant { background: transparent; color: var(--muted); }
+.cf-found code { font-family: var(--mono); font-size: 12px; }
+.cf-found .cf-tick { color: var(--warn); font-weight: 700; }
+.cf-found .wrong .cf-tick { color: var(--err); }
+.cf-found .ck-answers { margin-left: 10px; }
+.cf-checks { list-style: none; margin: 10px 0 0; padding: 9px 0 0; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 3px 22px; color: var(--muted); }
+.cf-checks .cf-tick { margin-right: 6px; font-weight: 700; color: var(--added); }
+.cf-checks .bad { color: var(--fg); }
+.cf-checks .left .cf-tick { color: var(--muted); }
+.cf-checks .bad .cf-tick { color: var(--warn); }
+
+.cf-scroll { overflow-x: auto; margin-top: 10px; }
+.cf-table { border-collapse: collapse; min-width: 60%; }
+.cf-table th, .cf-table td { text-align: left; vertical-align: baseline; padding: 5px 26px 5px 0; border-bottom: 1px solid var(--line-soft); font-weight: 400; }
+.cf-table thead th { color: var(--muted); }
+.cf-table code { font-family: var(--mono); font-size: 12.5px; }
+.cf-table td:nth-child(3) code { color: inherit; }
+.cf-table tr.other th code { font-weight: 600; }
+.cf-table tr.other td:nth-child(3) code { color: var(--changed); }
+.cf-param code { text-decoration: none; }
+.cf-more { margin-top: 8px; }
+.cf-by { display: inline-flex; align-items: center; gap: 9px; font-variant-numeric: tabular-nums; }
+.cf-lean { position: relative; display: inline-block; width: 92px; height: 8px; border-radius: 2px; background: linear-gradient(var(--muted), var(--muted)) 50% 0 / 1px 100% no-repeat, color-mix(in srgb, var(--fg) 8%, transparent); }
+.cf-lean span { position: absolute; top: 1px; height: 6px; background: var(--changed); border-radius: 1px; }
+.cf-mark { color: var(--changed); }
+.cf-mark.added { color: var(--added); }
+.cf-mark.empty { font-weight: 600; }
+.cf-mark.removed { color: var(--removed); }
+.cf-moved { margin-top: 18px; }
+.cf-moved > p { margin: 0 0 7px; }
+.cf-moved ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 0; }
+.cf-moved li { display: flex; align-items: center; }
+.cf-moved li + li::before { content: ''; width: 14px; height: 1px; margin: 0 3px; background: var(--wire); }
+.cf-files { margin: 14px 0 0; }
+.cf-files code { font-family: var(--mono); font-size: 12px; }
+@media (max-width: 760px) {
+  .cf-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  .cf-row > .cf-what { grid-column: 1; }
+  .cf-row > .cf-side { grid-column: 1; grid-row: 2; }
+  .cf-row > .cf-side:empty { display: none; }
+  .cf-row > .cf-tools { grid-column: 2; grid-row: 1; }
+  .cf-gave { margin-top: 4px; }
+  .cf-table th, .cf-table td { padding-right: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cf-row, .cf-chip { transition: background-color 0.12s; }
+  .cf-row > .cf-what, .cf-row > .cf-side { transition: opacity 0.12s; }
+}

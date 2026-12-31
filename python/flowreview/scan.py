@@ -142,9 +142,9 @@ def _about(root, modules, first=None):
 
 
 class _Scan:
-    def __init__(self, root):
+    def __init__(self, root, project=None):
         self.root = os.path.abspath(root)
-        self.project = Project(self.root)
+        self.project = project or Project(self.root)
         files = sorted(self.project.files(), key=lambda p: (p.count("/"), p))
         self.truncated = len(files) > MAX_SCAN_FILES
         self.files = files[:MAX_SCAN_FILES]
@@ -161,6 +161,7 @@ class _Scan:
         self.uses = {}              # key -> names it calls or mentions
         self.top = {}               # relpath -> {"called", "mentioned", "guard", "acts"}
         self.size = {}
+        self._links = {}
         self._index()
 
     def aside(self, rel):
@@ -198,16 +199,23 @@ class _Scan:
                     out.append(key)
         return out
 
+    def links(self, key):
+        """The functions one function uses, by name; worked out once."""
+        found = self._links.get(key)
+        if found is None:
+            found = self._links[key] = frozenset(self.targets(self.uses.get(key, ())))
+        return found
+
     def reach(self, start_keys):
         seen, queue = set(start_keys), list(start_keys)
         while queue:
-            for key in self.targets(self.uses.get(queue.pop(), ()), None):
-                if key not in seen:
-                    seen.add(key)
-                    queue.append(key)
+            fresh = self.links(queue.pop()) - seen
+            seen |= fresh
+            queue.extend(fresh)
         return seen
 
-    def candidates(self):
+    def candidates(self, only=None):
+        """The possible entries, best first. ``only``: no others than these functions."""
         used_by = {}                # key -> functions (outside tests) that use it
         run_by = {}                 # key -> files that call it when run
         held_by = {}                # key -> files that mention it at module level (a table of handlers)
@@ -235,7 +243,7 @@ class _Scan:
         for key, info in self.funcs.items():
             rel = info.module.relpath
             name = info.qualname.split(".")[-1]
-            if info.is_method or name.startswith("__"):
+            if info.is_method or name.startswith("__") or (only is not None and key not in only):
                 continue
             callers = used_by.get(key, set())
             runs = sorted(run_by.get(key, ()))
@@ -271,7 +279,7 @@ class _Scan:
                     covered.add(w["arg"])
         for rel, top in self.top.items():
             # a script whose top-level code does the work itself, rather than calling one function
-            if rel in covered or not top["acts"] or (not top["guard"] and top["acts"] < 2):
+            if only is not None or rel in covered or not top["acts"] or (not top["guard"] and top["acts"] < 2):
                 continue
             mod = self.project.module(rel)
             reached = self.reach(self.targets(top["called"]))
