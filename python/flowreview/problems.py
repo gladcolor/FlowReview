@@ -195,6 +195,10 @@ class Problems:
         self._set_outside = None
         self.went = None                             # which file a module was before the change, when that is gone (changecheck.py)
 
+    def read_too(self, files):
+        """More files that may give modules other names (the notebooks), from here on."""
+        self.files, self._set_outside = list(self.files) + list(files), None
+
     # -- what modules define ------------------------------------------------
     def module(self, mod):
         info = mod.known.get("binds")

@@ -1240,7 +1240,7 @@ be compared with the working folder, so `--from` and `--until` together are refu
   "counts": {"wrong", "look", "unseen"},
   "files": [{"path", "status", "from"?, "untracked"?}],
   "functions": [{"key", "file", "line", "kind", "test", "change", "behaviour", "steps", "signature"?, "from"?, "count"?}],
-  "findings": [{"level", "kind", "text", "file", "line", "function", "before"?, "after"?, "lines"?, "report"?: {"line"}, "task"?: {"line"}, "shown"?}],
+  "findings": [{"level", "kind", "text", "file", "line", "function", "before"?, "after"?, "lines"?, "cell"?, "report"?: {"line"}, "task"?: {"line"}, "shown"?}],
   "impact": {"entries", "tests", "kept"},
   "tested"?: {"state": "current" | "stale", "passed", "failed", "errors", "skipped", "failing", "missing", "empty",
               "own", "scope", "whole", "runner", "python", "at"},

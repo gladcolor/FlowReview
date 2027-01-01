@@ -350,6 +350,11 @@ class CheckPanel {
         }
         case 'openSource': {
           const file = path.join(this.root, String(msg.file).split('/').join(path.sep));
+          if (msg.cell) { // a cell of a notebook, all of them counted: as a text it would be a page of JSON
+            const at = new vscode.NotebookRange(msg.cell - 1, msg.cell);
+            const book = await vscode.workspace.openNotebookDocument(vscode.Uri.file(file));
+            return vscode.window.showNotebookDocument(book, { viewColumn: vscode.ViewColumn.Beside, preview: true, selections: [at] });
+          }
           const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
           const line = Math.max(0, (msg.line || 1) - 1);
           const editor = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preview: true });

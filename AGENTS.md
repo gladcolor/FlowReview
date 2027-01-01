@@ -64,11 +64,11 @@ what is done, what is verified, what is next). That is the whole handoff.
 ## Everyday commands (run from the repo root)
 
 ```bash
-python tools/run_tests.py            # all Python + JS tests (992 + 271; about 19 minutes, the JS ones two of them: they type commands into every shell found)
+python tools/run_tests.py            # all Python + JS tests (1006 + 272; about 19 minutes, the JS ones two of them: they type commands into every shell found)
 python tools/run_tests.py python     # Python only; add a pattern: python "test_runs*.py"
 python tools/run_tests.py js         # JS only (uses VS Code's bundled Node)
 python tools/acceptance.py           # spec §8 end to end at the model level (38 checks)
-python tools/run_integration.py      # the extension in real VS Code (47 checks, takes pictures); --attach uses the running one;
+python tools/run_integration.py      # the extension in real VS Code (48 checks, takes pictures); --attach uses the running one;
                                      # --assistant codex also hands the scenario's change request to Codex in a terminal there
 python tools/run_integration.py --live <codex.exe> --keep out.json   # Codex really changes the demo while the extension watches, in a
                                      # VS Code of its own; prints what happened. Set TMP to a neutral folder first: the path is sent
@@ -121,7 +121,8 @@ The quick check starts from a change in Git, not from a graph:
 `python/flowreview/changecheck.py` on top of `versions.py` (two versions of a
 project, one held in memory), `steps.py` (a function as steps, two of them side
 by side), `problems.py` (what must fail, told from text), `reportcheck.py`
-(what a report says, and its numbers) and `taskcheck.py` (what the task says of
+(what a report says, and its numbers), `notebooks.py` (notebooks are no files of the
+project, but what a change breaks in them is told) and `taskcheck.py` (what the task says of
 names and values). `asked.py` keeps the message a person sent their assistant and how
 the folder stood then, for the hook. `chinese.py` has every sentence of these in Chinese: a new
 one goes in there too, and a test fails when it does not. `tested.py` and `testrun.py` run the

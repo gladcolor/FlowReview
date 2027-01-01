@@ -667,3 +667,22 @@ It takes 31 seconds now. That is still long, but it is a rare question, and the 
 That the answers are the same: the 301 commits once more, letter for letter; and the new search against the plain one for 2,500 names. The page of that result (3.7 MB, 7,000 elements) is drawn in a quarter of a second, with the three true errors on top. Two tests more: Python 992, JS 271, acceptance 38 of 38, real VS Code 47 of 47.
 
 **What the owner decided** (2026-12-31, asked with two questions): "提交、推送并更新 (Recommended)"; and whether they had tried the page: "还没试".
+
+It was committed (`4c9fa9b`), pushed and installed.
+
+## 2026-12-31, later that night: notebooks
+
+The goal was put to me again (by the hook that repeats it; no word of the owner). I had said that nothing new is added before they have tried the page, and kept to it. But one thing on the list of what passes in silence is likely in a folder of research: a function takes
+another argument, and a notebook still calls it the old way. The check said nothing, so "holds" could be wrong. That is a repair, not a feature.
+
+**What it does now.** The Python of a notebook is put together cell by cell and held against the project before and after the change. Only what fitted before and does not now is told, with the cell, and a press on the page opens that cell. Without this the page would have opened the
+notebook as a text of JSON. A new function that only a notebook uses is no longer called unused.
+
+**What I decided.** It counts as wrong, not as something to look at, because the call fails as surely as one in a script. An old notebook nobody will run again is told of too; if that turns out to be a nuisance, the owner will say so. What happens inside an edited notebook is still not told.
+
+**How it was tried.** Callers of real projects were rewritten as notebooks, one cell for each statement. Over 781 commits: nothing false, but nothing to find either, since no commit had left a broken caller in a file it did not touch. So functions were changed in memory, and what is told of files and of their notebooks compared: 96 and the same 96. In five real
+notebooks every code cell could be read.
+
+**A mistake of mine on the way**: a comparison of 301 commits said "no difference", and the same line said that it had compared 16. I had taken the wrong key. It was made again, with a count of what was compared and a letter changed on purpose: 301 commits, 55 million characters, no difference.
+
+**What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".

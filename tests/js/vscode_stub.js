@@ -188,6 +188,7 @@ function create(options) {
     ExtensionMode: { Production: 1, Development: 2, Test: 3 },
     version: null,
     ViewColumn: { One: 1, Two: 2, Beside: -2, Active: -1 },
+    NotebookRange: class NotebookRange { constructor(start, end) { this.start = start; this.end = end; } },
     ProgressLocation: { SourceControl: 1, Window: 10, Notification: 15 },
     TextEditorRevealType: { InCenterIfOutsideViewport: 2 },
     env: {
@@ -260,6 +261,7 @@ function create(options) {
         return terminal;
       },
       createTextEditorDecorationType: () => ({ dispose() {} }),
+      showNotebookDocument: async (notebook, options) => (state.activeNotebook = { notebook, options }),
       async showTextDocument(doc) {
         const document = doc instanceof Uri ? await vscode.workspace.openTextDocument(doc) : doc;
         state.activeEditor = { document, selection: new Selection(0, 0), revealRange() {}, setDecorations() {} };
@@ -315,6 +317,7 @@ function create(options) {
           },
         };
       },
+      openNotebookDocument: async (uri) => ({ uri, cellCount: JSON.parse(fs.readFileSync(uri.fsPath, 'utf8')).cells.length }),
       async openTextDocument(arg) {
         if (typeof arg === 'string') arg = Uri.file(arg);
         if (arg instanceof Uri) {

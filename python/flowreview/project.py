@@ -167,7 +167,8 @@ class ModuleInfo:
     # -- loading -----------------------------------------------------------
     def _load(self):
         try:
-            data = self.project.read(self.relpath, MAX_FILE_BYTES + 1)
+            given = self.project.given.get(self.relpath)
+            data = given if given is not None else self.project.read(self.relpath, MAX_FILE_BYTES + 1)
         except OSError as exc:
             self.error = "cannot read file: %s" % exc
             return
@@ -384,6 +385,8 @@ class Project:
         self._modules = {}
         self._files = None
         self.away = set()
+        self.notebooks = []                          # paths, known once the files are listed
+        self.given = {}                              # the Python of what is no Python file (notebooks.py), by path
         self._beside = {}
         self._resolved, self._asking = {}, None
         self.twin = None                             # another version of it: what is the same in both is parsed once
@@ -407,6 +410,8 @@ class Project:
                         found.append(rel)
                         if len(found) >= MAX_FILES:
                             break
+                    elif name.endswith(".ipynb"):
+                        self.notebooks.append(posix(os.path.relpath(os.path.join(dirpath, name), self.root)))
                 if len(found) >= MAX_FILES:
                     break
             self._files = set(found)

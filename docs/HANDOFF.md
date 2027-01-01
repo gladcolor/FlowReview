@@ -41,8 +41,8 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 992 tests (2 skipped), JS 271, acceptance 38 of 38, the package built and its content checked,
-real VS Code 1.151.1 47 of 47 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
+**Verified on 2026-12-31**, on the code as it is: Python 1006 tests (2 skipped), JS 272, acceptance 38 of 38, the package built and its content checked,
+real VS Code 1.151.1 48 of 48 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
 Why the event did not come in that one window is not known, and the failure was not made to happen again: the repair is shown with a watcher that was made deaf, not with that window. `test_beside.py` (22) also passed under
@@ -71,8 +71,12 @@ After that (night of 2026-12-31): the speed on a large project, files that are o
   repository of its own (`tests/python/test_quiet.py` has those that had been told wrongly). A folder without Git, a refusal of Git and a check that failed twice are said in the
   status bar ("Change not checked", `Watch.unchecked`) and by the hook ("NOT CHECKED"). A repository inside the folder is noticed when its Python files change (`versions._inner`), and not read. An
   import of a file that is gone is named with its line (`import-gone`): to look at, because a library of that name may be meant, and never "holds" while it is there.
-  **What still passes in silence:** a change in a folder Git ignores; a submodule whose files changed without a commit in it, when it was clean before. A notebook that still calls a function
-  the old way is not told either, only that notebooks are not read when one of them changed.
+  **What still passes in silence:** a change in a folder Git ignores; a submodule whose files changed without a commit in it, when it was clean before; what an edited notebook
+  itself does (only that it changed is told).
+- **Notebooks that call what changed** (`notebooks.py`, 2026-12-31). A notebook is no file of the project: no graph, no steps. Its cells are put one after the other and held against the code before
+  and after; only what fitted before and does not now is told, with the cell (`cell` in the finding; the page opens it as a cell). They are read only when a change takes something away or adds a name, 168 MB of them in 0.9 s.
+  Silent where it cannot be sure: a cell that is not Python, a name set twice, anything after `%run`. Shown on real code: 781 commits of four projects with 6,665 callers rewritten as notebooks gave no false one;
+  with functions changed in memory, 96 broken uses were told of files and the same 96 of notebooks; all 49 code cells of the five real notebooks at hand could be read. What 301 commits without notebooks give is the same, letter for letter.
 - **Before a push, look for private names with something that proves it ran.** On 2026-12-31 `grep -i -F -f names` of Git Bash crashed, printed nothing, and I read that as "clean"; its `grep.exe.stackdump` went into the
   commit with `git add -A`. The scan was made again in Python, with a line that must be found: nothing private in the last five commits. The file is out again. Look at `git diff --cached --name-only` before a commit.
 - **It has to be quick on a large project, and fetch nothing.** The trial steps the owner was given, rehearsed on a copy of a real project of theirs (650 Python

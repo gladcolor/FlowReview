@@ -1868,6 +1868,40 @@ async function run() {
     }
   });
 
+  await check('a notebook that calls what a change took away is told of, and its cell opens as a cell', async () => {
+    const cp = require('child_process');
+    const base = fs.mkdtempSync(path.join(require('os').tmpdir(), 'flowreview-notebook-'));
+    const git = (...args) => assert.strictEqual(cp.spawnSync('git', ['-C', base, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false'].concat(args), { windowsHide: true }).status, 0);
+    const cell = (source) => ({ cell_type: 'code', source, metadata: {}, outputs: [], execution_count: null });
+    fs.writeFileSync(path.join(base, 'fit.py'), 'def center(values):\n    return sum(values) / len(values)\n');
+    fs.writeFileSync(path.join(base, 'look.ipynb'), JSON.stringify({ cells: [cell('from fit import center'), { cell_type: 'markdown', source: 'then', metadata: {} }, cell('%time center([1, 2])')], metadata: { language_info: { name: 'python' } }, nbformat: 4, nbformat_minor: 4 }));
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'as reviewed');
+    fs.writeFileSync(path.join(base, 'fit.py'), 'def center(values, weights):\n    return sum(v * w for v, w in zip(values, weights)) / sum(weights)\n');
+    const page = await api.CheckPanel.open(api.host, base);
+    try {
+      await until(() => page.data && !page.loading, 'the check');
+      const told = page.data.findings.filter((f) => f.file === 'look.ipynb');
+      assert.deepStrictEqual(told.map((f) => [f.level, f.kind, f.cell]), [['wrong', 'call', 3]], JSON.stringify(page.data.findings));
+      const opened = await page.onMessage({ type: 'openSource', file: 'look.ipynb', line: 1, cell: 3 });
+      if (STUB) return told[0].text;
+      assert.strictEqual(opened.notebook.notebookType, 'jupyter-notebook');
+      await until(() => opened.selections[0] && opened.selections[0].start === 2, 'the cell to be selected', 5000);
+      assert.ok(opened.notebook.cellAt(2).document.getText().includes('center([1, 2])'));
+      return told[0].text;
+    } finally {
+      page.panel.dispose();
+      if (!STUB) await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+      await sleep(STUB ? 10 : 300);
+      try {
+        fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 });
+      } catch (e) {
+        api.host.log('left behind: ' + base + ' (' + e.code + ')');
+      }
+    }
+  });
+
   await check('an assistant changes the code: it is checked by itself, the page opens beside, and the call the person chose runs again', async () => {
     const cp = require('child_process');
     const git = (...args) => {

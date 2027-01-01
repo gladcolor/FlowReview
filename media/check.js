@@ -38,11 +38,11 @@
     return String(text).split('`').map((part, i, all) => (i % 2 && i < all.length - 1 ? h('code', { text: part }) : part));
   }
 
-  function where(file, line) {
+  function where(file, line, cell) {
     const label = file + (line ? ':' + line : '');
     // a commit looked at by itself is not what the folder holds: its places are named, not opened
     const gone = state.data && state.data.files.some((f) => f.path === file && f.status === 'removed');
-    return live() && !gone ? h('button', { class: 'link ck-where', type: 'button', title: t('Open in editor'), text: label, onclick: () => post({ type: 'openSource', file, line: line || 1 }) })
+    return live() && !gone ? h('button', { class: 'link ck-where', type: 'button', title: t('Open in editor'), text: label, onclick: () => post(Object.assign({ type: 'openSource', file, line: line || 1 }, cell ? { cell } : {})) })
       : h('span', { class: 'ck-where muted', text: label });
   }
 
@@ -79,7 +79,7 @@
   function finding(f) {
     const name = nameOf(f.function);
     const place = f.report && f.report.line ? h('span', { class: 'ck-where muted', text: t('report, line {n}', { n: f.report.line }) })
-      : [f.file ? where(f.file, f.line) : null, f.task && f.task.line ? h('span', { class: 'ck-where muted', text: t('task, line {n}', { n: f.task.line }) }) : null].filter(Boolean);
+      : [f.file ? where(f.file, f.line, f.cell) : null, f.task && f.task.line ? h('span', { class: 'ck-where muted', text: t('task, line {n}', { n: f.task.line }) }) : null].filter(Boolean);
     return h('li', { class: 'ck-item ' + f.level, 'data-kind': f.kind },
       h('p', { class: 'ck-text' }, name ? [h('b', { text: name }), ' '] : null, words(told(f))),
       f.before !== undefined || f.after !== undefined ? code(f.before, f.after) : null,

@@ -23,7 +23,7 @@ import os
 import re
 from collections import Counter
 
-from . import account, chinese, consts, dataflow, outcome, problems, reportcheck, runs, taskcheck, tested, veil
+from . import account, chinese, consts, dataflow, notebooks, outcome, problems, reportcheck, runs, taskcheck, tested, veil
 from . import steps as code
 from .analyzer import (BENIGN_DECORATORS, COMMON_METHOD_NAMES, DYNAMIC_EXTERNAL, ENV_CALLS, IO_METHOD_WRITE,
                        IO_WRITE)
@@ -590,7 +590,14 @@ class _Check:
         self._uses, self._checkers, self._found = {}, None, None
         # lines seen to run on this code; files a kept run loaded; lines that can run at all
         self.ran, self.loaded, self.can_run, self.watched = set(), set(), {}, set()
-        self._scan = self._said = None
+        self._scan = self._said = self._notebooks = None
+
+    @property
+    def notebooks(self):
+        """The notebooks beside the change, read when it takes something away that they may use."""
+        if self._notebooks is None:
+            self._notebooks = notebooks.Notebooks(self.before, self.after, self.sides["until"]["commit"])
+        return self._notebooks
 
     @property
     def scan(self):
@@ -771,7 +778,7 @@ class _Check:
                     self.undefined.setdefault(rel + "::" + p["scope"], set()).add(p["name"])
             if told:
                 found[rel] = told
-        if not found:
+        if not found and not (words and self.notebooks.modules):
             return
         then = problems.Problems(self.before, sorted(self.before.files()))
         for rel, told in found.items():
@@ -796,6 +803,11 @@ class _Check:
                     continue                                 # it was there, in a function that has another name now
                 self.say("wrong", p["kind"], p["text"], rel, p["line"], "%s::%s" % (rel, p["scope"]) if p["scope"] else None,
                          **({"name": p["name"]} if p["kind"] == "name" else {}))
+        own = {f["path"] for f in self.files}
+        for rel, cell, line, p in self.notebooks.broken(words, now, then) if words else ():
+            if p["kind"] == "shift" and rel in own:          # edited along with the function: written for the new order, maybe
+                continue
+            self.say("look" if p["kind"] in ("shift", "import-gone") else "wrong", p["kind"], "in cell %d, line %d: %s" % (cell, line, p["text"]), rel, cell=cell)
 
     def _went(self):
         """``went(dotted, importer)``: the file that module was before the change, when it is not there any
@@ -880,7 +892,7 @@ class _Check:
                     and not b.node.decorator_list and dataflow.gives(b.node) == 0:
                 where = self._value_used(b.simple)
                 if where:
-                    self.say("look", "flow-back", "`%s` gives nothing back now, and %s:%d uses what it gives" % ((b.simple,) + where), b.rel, b.line, b.key)
+                    self.say("look", "flow-back", "`%s` gives nothing back now, and %s uses what it gives" % (b.simple, where), b.rel, b.line, b.key)
             if pictures and len(out) < 40:
                 out.append(dict(change.picture(), key=one.key, file=one.rel, line=one.line, kind=one.kind, change=item["change"], checks=checks))
                 drawn.append(change)
@@ -1001,13 +1013,13 @@ class _Check:
         return out[:12]
 
     def _value_used(self, name):
-        for mod in self.scan.modules:
+        for mod in self.scan.modules + self.notebooks.modules:
             if name not in mod.source or mod.tree is None:
                 continue
             alone = {id(n.value) for n in mod.nodes if isinstance(n, ast.Expr)}
             for node in mod.nodes:
                 if isinstance(node, ast.Call) and id(node) not in alone and (consts.dotted(node.func) or "").split(".")[-1] == name:
-                    return mod.relpath, node.lineno
+                    return mod.relpath if mod.relpath in self.notebooks.places else "%s:%d" % (mod.relpath, node.lineno)
         return None
 
     def _keys(self):
@@ -1279,6 +1291,8 @@ class _Check:
                 continue
             if b.cls is not None and b.cls.bases:
                 continue                                         # a base class may call it
+            if self.notebooks.left or any(name in mod.source for mod in self.notebooks.modules):
+                continue
             self.say("look", "unused-function", "`%s` is new and nothing in the project uses it" % b.name, b.rel, b.line, b.key)
 
     # -- what it touches ------------------------------------------------------------------
@@ -1587,6 +1601,10 @@ class _Check:
         if others:
             self.say("unseen", "away", "%s could use what changed and %s not read, since a check does not fetch what is only in the cloud: %s" % (
                 _n(len(others), "other Python file"), "was" if len(others) == 1 else "were", ", ".join(others[:6]) + (" and %d more" % (len(others) - 6) if len(others) > 6 else "")), files=others)
+        left = self.notebooks.left if self.shaken else []
+        if left:
+            self.say("unseen", "away", "%s could use what changed and %s not read, being too large or only in the cloud: %s" % (
+                _n(len(left), "notebook"), "was" if len(left) == 1 else "were", ", ".join(left[:6]) + (" and %d more" % (len(left) - 6) if len(left) > 6 else "")), files=left)
         for path in sorted(self.unread - set(away) - {f["file"] for f in self.findings if f["kind"] in ("syntax", "unread", "base-unread")}):
             self.say("unseen", "unread", "neither version could be compared as Python", path)
         waiting, shown = self._waiting()

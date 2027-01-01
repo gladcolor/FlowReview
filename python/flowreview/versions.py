@@ -163,8 +163,8 @@ def changed_files(root, since, until=None):
     return sorted(out, key=lambda f: f["path"])
 
 
-def blobs(root, commit, paths):
-    """``{path: bytes}`` of files below ``root`` as a commit has them."""
+def blobs(root, commit, paths, largest=MAX_FILE_BYTES):
+    """``{path: bytes}`` of files below ``root`` as a commit has them, without those larger than ``largest``."""
     if not paths:
         return {}
     # Batch object IDs, never newline-delimited filenames. A link's blob is its
@@ -176,7 +176,7 @@ def blobs(root, commit, paths):
         meta, path = line.split("\t", 1)
         if path in wanted and meta.startswith("100"):
             _, _, oid, size = meta.split()
-            if int(size) <= MAX_FILE_BYTES:
+            if int(size) <= largest:
                 ids[path] = oid
     if not ids:
         return {}
@@ -246,10 +246,13 @@ def recent(root, limit=30):
     return out
 
 
+def skipped(path):
+    """Whether a path lies in a folder that is not read as part of a project."""
+    return any(d.startswith(".") or d in SKIP_DIRS or d.endswith(".egg-info") for d in path.split("/")[:-1])
+
+
 def _in_scope(path):
-    folders = path.split("/")[:-1]
-    return path.endswith(".py") and not any(
-        d.startswith(".") or d in SKIP_DIRS or d.endswith(".egg-info") for d in folders)
+    return path.endswith(".py") and not skipped(path)
 
 
 class Folder(Project):

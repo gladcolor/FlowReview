@@ -307,6 +307,23 @@ test('the host: numbers are looked up only where the person said, and forgotten 
   assert.deepEqual([panel.against, calls.at(-1)[1], calls.at(-1)[0].includes('--against')], [[], undefined, false]);
 });
 
+test('the host: a notebook that calls what changed is told of, and its cell is opened as a cell', async (t) => {
+  const { panel, write } = await host(t);
+  const cell = (source) => ({ cell_type: 'code', source, metadata: {}, outputs: [] });
+  write('look.ipynb', JSON.stringify({ cells: [cell('from fit import run'), { cell_type: 'markdown', source: 'then', metadata: {} }, cell('%time run([1])')], metadata: {}, nbformat: 4, nbformat_minor: 5 }));
+  write('fit.py', 'def run(rows, scale):\n    return sum(rows) / scale\n');
+  await panel.load();
+  const found = panel.data.findings.filter((f) => f.file === 'look.ipynb');
+  assert.deepEqual(found.map((f) => [f.level, f.kind, f.cell]), [['wrong', 'call', 3]]);
+  show({ data: panel.data });
+  assert.ok(button('look.ipynb').click());
+  assert.deepEqual(page.posted.at(-1), { type: 'openSource', file: 'look.ipynb', line: 1, cell: 3 });
+  const opened = await panel.onMessage(page.posted.at(-1));
+  assert.equal(path.basename(opened.notebook.uri.fsPath), 'look.ipynb');
+  assert.deepEqual([opened.options.selections[0].start, opened.options.selections[0].end], [2, 3]);
+  panel.panel.dispose();
+});
+
 test('the host: a saved file of this project is checked again, one of another folder is not', async (t) => {
   const { panel, root, write, calls, CheckPanel } = await host(t);
   calls.length = 0;

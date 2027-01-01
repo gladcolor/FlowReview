@@ -22,6 +22,7 @@ First version.
   you have gone to another branch, the page says that it tells only what is not committed.
   When a change could not be checked (no Git in the folder, say), the status bar says so.
 - A file that was deleted or renamed and is still imported somewhere is told with the line.
+- A notebook that still calls a function the old way, or imports one that is gone, is told with its cell, and a press opens that cell.
 - Large projects are checked three to four times as fast as before, and the status bar says when a check is going on.
 - Python files that OneDrive (or the like) keeps only in the cloud are not fetched by a check or by the overview; it says which were not read.
 - The parameters of a function called `top` are no longer said to be undefined.
