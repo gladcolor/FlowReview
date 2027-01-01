@@ -46,6 +46,20 @@ test('the page: the verdict first, then what is wrong, what to look at, what was
   assert.ok(text().includes('column_median(train, column)') && text().includes('column_median(train + test, column)'));
 });
 
+test('a changed file that is not Python: the page says what names it, and offers the tests that come to that', () => {
+  const impact = { entries: [], kept: [], tests: [{ key: 'tests/test_conf.py::test_limit', file: 'tests/test_conf.py' }],
+    files: [{ path: 'app/config.json', by: ['app/conf.py::limit', 'app/start.py'] }] };
+  show({ data: Object.assign({}, demo.result, { impact }) });
+  const touched = all('.ov-sec').find((s) => s.getAttribute('id') === 'touched').textContent;
+  assert.match(touched, /Names a changed file\s*limit \(app\/config\.json\), app\/start\.py \(app\/config\.json\)/);
+  assert.ok(touched.includes('test_limit'));
+  // by itself, without a test or an entry, it is told as well
+  show({ data: Object.assign({}, demo.result, { impact: Object.assign({}, impact, { tests: [] }) }) });
+  assert.ok(text().includes('limit (app/config.json)'));
+  show({ data: Object.assign({}, demo.result, { impact: { entries: [], kept: [], tests: [] } }) });     // an answer of before
+  assert.ok(!all('.ov-sec').some((s) => s.getAttribute('id') === 'touched'));
+});
+
 test('a place opens in the editor, a function opens its flow, the findings go to the assistant', () => {
   show();
   assert.ok(button('analysis/stats.py:27').click());

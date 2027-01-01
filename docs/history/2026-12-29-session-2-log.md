@@ -785,3 +785,16 @@ Two repairs, because there were two mistakes:
 **The 32 commits again with the finished code**: no "does not hold", no error, and one further difference, which I read: true. Python 1085 tests (2 skipped), JS without a failure, acceptance 38 of 38, real VS Code 48 of 48.
 
 **What the owner decided** (2027-01-01, asked with one question, after the fault, the repair and its cost had been shown): "提交、推送并更新 (Recommended)".
+
+**After that push: every one of the 32 commits had ended as "cannot tell".** A word that is always the same says nothing, so I looked for the reasons, with every test and not only 12 files. Most of it was my own trial: the Python I ran it with does not have the libraries of these projects, so tests could not start. What was left had two things in it that can be repaired.
+
+- **The first line did not say how far it reaches.** One step that nobody executed and a hundred read the same. It says "41 of 47 changed steps were seen to run" now, and where all of them ran, that this is so and that something else is open.
+- **Files that are not Python led to no test.** I had first thought that documents were counted without need. That was wrong, they were not, but following it I tried a small case: an edit of `config.json` and of a web page that breaks two tests. The check said "no test reaches what changed" and did not even offer the button. Whoever lets an assistant work on a web page or a configuration meets this on the first day. Code that has the name of a changed file in a string is now treated as if it had changed, so the tests that come to it are found by what was there already. In one real project 21 of the last 60 commits have more tests now, 13 of them had none.
+
+And one more on the way: a change of `requirements.txt` alone, numpy 1.26 to 2.1, was "the same program: only words, layout or names changed". It ends in `.txt`, and that made it a document.
+
+What I did not build: a check that starts by itself when only such a file changed. The editor tells of every file that is written, logs and results too, and what a check after each of them costs has to be thought about first.
+
+Python 1094 tests (2 skipped), JS 275, acceptance 38 of 38, real VS Code 48 of 48. The new test file also on Python 3.9 and 3.12.
+
+**What the owner decided** (2027-01-01, two questions, after the results had been shown): committing, pushing and installing: "提交、推送并更新 (Recommended)"; whether a change of files that are not Python alone should start the check by itself: "只管代码提到的文件 (Recommended)" (only the files that code names).

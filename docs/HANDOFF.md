@@ -42,8 +42,8 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2027-01-01**, on the code as it is: Python 1085 tests (2 skipped), JS 274, acceptance 38 of 38, the package built and its content checked,
-real VS Code 1.151.1 48 of 48 checks. The test files of "The same inputs, before and now" and of what runs the tests (`test_answers`, `test_review15`, `test_review16`, `test_tested`, `test_beside`) also pass on Python 3.9 and 3.12. **One run on 2026-12-31 had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
+**Verified on 2027-01-01**, on the code as it is: Python 1094 tests (2 skipped), JS 275, acceptance 38 of 38, the package built and its content checked,
+real VS Code 1.151.1 48 of 48 checks. The test files of "The same inputs, before and now" and of what runs the tests (`test_answers`, `test_review15`, `test_review16`, `test_tested`, `test_beside`) and `test_named_files` also pass on Python 3.9 and 3.12. **One run on 2026-12-31 had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
 Why the event did not come in that one window is not known, and the failure was not made to happen again: the repair is shown with a watcher that was made deaf, not with that window. `test_beside.py` (22) also passed under
@@ -240,6 +240,10 @@ After that (night of 2026-12-31): the speed on a large project, files that are o
   fails only after another test file was told as broken by the change. Where the
   project is installed in place, the copy would be tested on the new code
   (`foreign`), and nothing is said.
+- **Files that are not Python are followed by their name** (`changecheck._named_files`, 2027-01-01): a function with the
+  name of a changed file in a string counts as touched, so the tests that come to it run. Until then an assistant could
+  break two tests with an edit of `config.json` and the page said that no test reaches the change. A result is an old one
+  after an edit of such a file (`_stands`), but not because a test wrote it itself.
 - **Weaker tests do not settle it** (`tests-changed`).
 - **A test can take the trace function away** (Python before 3.12): it is put
   back before the next test, and how often that was needed is told.
@@ -407,6 +411,12 @@ the runs with 12 files, more functions compared, one more difference, a true one
 *The verdict in the same runs*: of 32 commits (24 and 8 of this project) 5 were "does not hold", **all five false**: tests that had failed before the change too, and named a temporary folder.
 After the repair (`tests-failed-before`, `tests-fail-anew`, `tests-unsteady` above): none of the 32, and no error. What the functions answer came out as before, but for what the
 time limit cuts off in this project's own slow tests, and for one further difference, a true one. On these commits the check has not been seen to miss a fault either, but none of them is known to have one.
+Why real commits end as "cannot tell": of the 24 private ones, with every test, 23 had tests that could not start, because the Python of my trial does not have the libraries of these projects. For 5 that was
+the only reason. 17 had changed steps that no test executes, 13 files that are not Python, 8 tests that were changed too.
+*Files that are not Python* (2027-01-01): the last 60 commits of both projects, read from Git alone, by the check before and after. In 53 and 40 of them such files changed. In 21 and 17 more tests are found now, where there
+were none in 13 and 17; nowhere fewer. Three verdicts are another one, "holds" for documents that only a remark names, all right. It takes as long as before. 24 of these commits were run, with a median of 66 s: no "does not hold",
+and 2 with a test that fails in one run and passes in the next. 15 commits made for it, one line taken out of a web page, a script, a table: 3 "does not hold", all true, where there was not one before, since no test was run. The other 12 no test
+of the project notices.
 
 ### Next, in order
 
@@ -416,6 +426,8 @@ time limit cuts off in this project's own slow tests, and for one further differ
    say outranks this list.
    What the project's tests give to a changed function is given to both versions of it since 2027-01-01, with the owner's yes ("The same inputs, before and now" above; why this and not another gap is in the
    design, `docs/superpowers/specs/2026-12-31-same-inputs-both-versions-design.md`). Nobody but its makers has pressed the button yet.
+   A change of files that are not Python *alone* does not start a check by itself: `src/extension.js` and `src/sweep.js` look at `*.py` only.
+   *Check again* or the next change of a Python file tells it.
 2. **Following the programs that tests start.** The lines a test executes are noted in its
    own process only (many of this project's own tests start its command line). The
    check says so now and does not follow them. A

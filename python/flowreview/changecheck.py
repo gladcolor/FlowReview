@@ -34,6 +34,8 @@ from .versions import Folder, pair
 TEST_FILE = outcome.TESTS
 DOCUMENT = re.compile(r"\.(md|rst|txt|pdf|docx?|pptx|png|jpe?g|gif|svg|webp|drawio|bib|tex)$|(^|/)(licen[cs]e|copying|"
                       r"authors|notice|changelog|\.git(ignore|attributes|keep)|\.editorconfig)[^/]*$", re.I)
+# a text file, and no document: another version of a library can make another program of the same code
+LIBRARIES = re.compile(r"(requirements|constraints)[^/]*(/.*)?\.txt$|(^|/)cmakelists\.txt$", re.I)
 NAMES_OF = {"cv2": "opencv", "PIL": "pillow", "sklearn": "scikit-learn", "skimage": "scikit-image", "yaml": "pyyaml",
             "bs4": "beautifulsoup4", "dateutil": "python-dateutil", "osgeo": "gdal", "fitz": "pymupdf", "attr": "attrs",
             "dotenv": "python-dotenv", "serial": "pyserial", "docx": "python-docx", "Crypto": "pycryptodome",
@@ -591,6 +593,7 @@ class _Check:
         # lines seen to run on this code; files a kept run loaded; lines that can run at all
         self.ran, self.loaded, self.can_run, self.watched = set(), set(), {}, set()
         self._scan = self._said = self._notebooks = None
+        self.named, self.seen = {}, {"ran": 0, "of": 0}
 
     @property
     def notebooks(self):
@@ -1351,8 +1354,79 @@ class _Check:
                               for info in mod.functions.values() if any(_checks(s) for s in code.steps(info.node.body))}
         return self._checkers
 
+    def _named_files(self):
+        """``{path: [what names it]}`` for the files that changed and are not Python: the functions with its name in a
+        string (one that says something about the code does not count) or with a value of the module made from
+        such a string, and the file it stands in where code outside of functions uses it or no use was found. A name that is put
+        together from parts, and a folder that is gone through, are not followed."""
+        names = {}
+        for f in self.files:
+            name = os.path.basename(f["path"])
+            if not f["path"].endswith(".py") and self._in_the_code(name) and (
+                    self.sides["until"]["commit"] or not os.path.isdir(os.path.join(self.after.root, f["path"]))):
+                names.setdefault(name, []).append(f["path"])
+        if not names:
+            return {}
+        is_it, found, held = re.compile(r"(?<![\w.-])(?:%s)(?![\w-]|\.\w)" % "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))), {}, []
+
+        def said(node, words):
+            return {name for c in every(node) if isinstance(c, ast.Constant) and isinstance(c.value, str) and id(c) not in words for name in is_it.findall(c.value)}
+
+        def put(hits, key):
+            for name in hits:
+                found.setdefault(name, set()).add(key)
+        for mod in self.scan.modules:
+            if not is_it.search(mod.source):
+                continue
+            words = {id(node.body[0].value) for node in mod.nodes if isinstance(node, _FUNCTIONS + (ast.ClassDef, ast.Module)) and node.body and isinstance(node.body[0], ast.Expr)}
+            for info in mod.functions.values():
+                if info.parent_func is None:
+                    put(said(info.node, words), info.key)
+            values, queue = {}, list(mod.tree.body)
+            for node in queue:                               # grows by what stands in the classes
+                if isinstance(node, ast.ClassDef):
+                    queue.extend(node.body)
+                elif not isinstance(node, _FUNCTIONS):
+                    inside = every(node)
+                    hits = said(node, words).union(*[values[n.id] for n in inside if isinstance(n, ast.Name) and n.id in values])
+                    into = {t.id for n in inside if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign))
+                            for top in (n.targets if isinstance(n, ast.Assign) else [n.target]) for t in every(top) if isinstance(t, ast.Name)} if hits else ()
+                    for name in into:
+                        values.setdefault(name, set()).update(hits)
+                    if hits and not into:
+                        put(hits, mod.relpath)
+            if values:
+                own = mod.relpath.split("/")
+                held.append((mod, own[-2] if own[-1] == "__init__.py" and len(own) > 1 else own[-1][:-3], values))
+        for mod, called, values in held:
+            taken = set()
+            for key, used in self.scan.uses.items():
+                there = self.scan.funcs[key].module
+                if there is mod or called in there.source:
+                    for name in values.keys() & used:
+                        put(values[name], key)
+                        taken |= values[name]
+            if not is_test(mod.relpath):                     # who uses it was not found, and that is not "nobody"
+                put(set().union(*values.values()) - taken, mod.relpath)
+        return {path: sorted(found[name]) for name, paths in sorted(names.items()) if name in found for path in paths}
+
+    def _stands(self):
+        """Whether the files of ``_named_files`` are as they were when the tests were run. The digest of a
+        result is of the Python files only. What a test wrote itself is older than the result."""
+        kept, ended = self.tested.get("data") or {}, self.tested.get("ended") or 0
+        if tested.data_of(self.root, kept) != kept:
+            return False
+        try:
+            return all(path in kept or os.stat(os.path.join(self.root, path)).st_mtime <= ended for path in self.named)
+        except OSError:
+            return False
+
     def impact(self):
         targets = {b.key for a, b, item in self.changed if b is not None and item["behaviour"] and b.kind == "function"}
+        self.named = self._named_files()
+        targets.update(key for by in self.named.values() for key in by if "::" in key)
+        if self.tested is not None and self.tested["state"] == "current" and not self._stands():
+            self.tested = dict(self.tested, state="stale")
         # a value of the module or of a class: what changed is what the functions that read it do
         names = {name for a, b, item in self.changed if item["behaviour"] and (b or a).kind != "function"
                  for name in _set_in(a, b, item)}
@@ -1376,6 +1450,7 @@ class _Check:
         tests = [{"key": key, "file": key.partition("::")[0]} for key in sorted(reached)
                  if is_test(key.partition("::")[0]) and key.split("::")[-1].split(".")[-1].startswith("test")]
         return {"entries": [{"entry": c["entry"], "doc": c["doc"]} for c in entries], "tests": tests,
+                "files": [{"path": path, "by": by} for path, by in sorted(self.named.items())],
                 "kept": self.kept(targets) if self.store is not None else []}
 
     @staticmethod
@@ -1539,17 +1614,23 @@ class _Check:
                 waiting.append(((b or a).key, b, left))
         return waiting, shown
 
+    def _count(self, of, left):
+        self.seen = {"ran": self.seen["ran"] + of - left, "of": self.seen["of"] + of}
+
     def _not_run(self, unit, item):
         """The changed steps nothing was seen to execute, neither a kept run nor the tests."""
         able = self.can_run.get(unit.rel)
         changed = {s["line"] for s in item["steps"] if s["line"]}
         steps = [s for s in unit.steps if item["change"] == "added" or s.line in changed]
         if unit.kind in ("module", "class") and unit.rel in self.loaded and not any(s.parent is not None for s in steps):
+            self._count(len(steps), 0)
             return []                                        # it runs when the file is loaded, unless something decides about it
         need = [(s, set(range(s.line, s.end_line + 1))) for s in steps or unit.steps]
         if able is not None:
             need = [(s, lines & able) for s, lines in need if lines & able]
         left = [s for s, lines in need if not any((unit.rel, line) in self.ran for line in lines)]
+        if steps:
+            self._count(len(need) or len(steps), len(left) if need else len(steps))
         if not steps and len(left) < len(need):
             return []            # steps were only taken out: that the rest of the function ran on this code is what can be seen
         return left if need else steps or unit.steps
@@ -1625,6 +1706,12 @@ class _Check:
                 and all(w in words for w in rest[:-1]) and name in text
         return known[name]
 
+    def _is_read(self, path):
+        """Whether a document that changed can matter: code names it, and not only tests that ran on it since."""
+        by = {key.partition("::")[0] for key in self.named.get(path, ())}
+        ran = self.tested is not None and self.tested["state"] == "current" and self.tested["tests"]["passed"] and by <= set(self.tested.get("files") or ())
+        return bool(by) and not (ran and all(is_test(rel) for rel in by))
+
     def unseen(self):
         inside = [f["path"] for f in self.files if f["status"] != "removed" and not self.sides["until"]["commit"] and os.path.isdir(os.path.join(self.after.root, f["path"]))]
         if inside:                                           # a repository of its own, or a submodule: Git tells that it is another one, and no more
@@ -1632,7 +1719,7 @@ class _Check:
                 "a repository" if len(inside) == 1 else "%d repositories" % len(inside), "is" if len(inside) == 1 else "are",
                 ", ".join(inside[:6]) + (" and %d more" % (len(inside) - 6) if len(inside) > 6 else ""), "it" if len(inside) == 1 else "each"), files=inside)
         others = [f["path"] for f in self.files if f["path"] not in inside and not f["path"].endswith(".py") and (
-            not DOCUMENT.search(f["path"]) or (f.get("from") or "").endswith(".py") or self._in_the_code(os.path.basename(f["path"])))]
+            not DOCUMENT.search(f["path"]) or LIBRARIES.search(f["path"]) or (f.get("from") or "").endswith(".py") or self._is_read(f["path"]))]
         if others:
             self.say("unseen", "other-files", "%s changed and %s not read: %s" % (
                 _n(len(others), "file that is not Python", "files that are not Python"), "is" if len(others) == 1 else "are",
@@ -1718,7 +1805,7 @@ class _Check:
         self.tests_ran()
         answered = self.answered()
         self.unseen()
-        out = dict(self.sides, files=self.files, functions=self.functions, findings=self.findings, impact=impact)
+        out = dict(self.sides, files=self.files, functions=self.functions, findings=self.findings, impact=impact, seen=self.seen)
         if self.pictures:
             out["flows"] = pictures
             if not self.sides["until"]["commit"]:
@@ -1932,8 +2019,9 @@ def _summary(result, lead=None):
             _n(sum(counts.values()), "thing to look at", "things to look at"))
     code_changed = [f for f in changed if not f["test"]]
     what = _n(len(code_changed), "function or part of a file changed", "functions or parts of files changed")
+    rest = " %s." % what if code_changed else ""
     if result["verdict"] == "fails":
-        return "%s failed the check. %s." % (_n(counts["wrong"], "thing"), what[0].upper() + what[1:])
+        return "%s failed the check.%s" % (_n(counts["wrong"], "thing"), rest)
     look = " %s worth a look." % _n(counts["look"], "place is", "places are") if counts["look"] else ""
     if not _open(result):
         if not changed:
@@ -1945,21 +2033,25 @@ def _summary(result, lead=None):
             " (%s passed)" % _n(ran["passed"], "test") if ran.get("state") == "current" and ran["passed"] else "",
             "" if lead else ", and nothing speaks against it",
             (_by_hand_of(ran) if ran.get("state") == "current" else "") + _same_call(result) + _same_inputs(result)) + look
-    if not changed and not any(f["kind"] == "base-unread" for f in result["findings"]):
-        return "Reading could not establish whether the program is the same." + look
     ran = result.get("tested") or {}
+    if not changed and not any(f["kind"] == "base-unread" for f in result["findings"]) and not (ran.get("state") == "current" and ran["passed"]):
+        return "Reading could not establish whether the program is the same." + look
     if ran.get("state") == "current" and ran["passed"]:
         then = list((ran.get("before") or {}).values())
         anew, unsteady = then.count("other"), then.count("unsteady")
         if (anew or unsteady) and not counts["unseen"]:
-            return "%s on this code.%s%s %s.%s%s" % (
+            return "%s on this code.%s%s%s%s%s" % (
                 _n(ran["passed"], "test passes", "tests pass"),
                 " %s the change and fail%s in another way now: what that shows of it is for a person to say." % (
                     _n(anew, "other failed before", "others failed before"), "s" if anew == 1 else "") if anew else "",
                 " %s failed in one run on this code and passed in another: that settles nothing." % _n(unsteady, "test") if unsteady else "",
-                what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
-        return "%s on this code, which does not show everything that changed (see “Not seen”). %s.%s%s" % (
-            _n(ran["passed"], "test passes", "tests pass"), what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
+                rest, _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
+        seen = result.get("seen") or {"ran": 0, "of": 0}
+        return "%s on this code%s%s%s%s" % (
+            _n(ran["passed"], "test passes", "tests pass"),
+            ", which does not show everything that changed (see “Not seen”)." if not seen["of"] else
+            ". %d of %s seen to run (see “Not seen”)." % (seen["ran"], _n(seen["of"], "changed step was", "changed steps were")) if seen["ran"] < seen["of"] else
+            ", and every changed step was seen to run. What is still open stands under “Not seen”.", rest, _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
     return "Nothing wrong was found by reading; whether it does what it should is not shown. %s.%s%s" % (what, _same_call(result), look)
 
 
@@ -2170,8 +2262,11 @@ def text(result, limit=16, brief=False, lang="en"):
             lines.append(say("  … and %d more lines like these") % (len(rows) - limit * 2))
     lines += _inputs(result.get("answers") or {}, say, count, limit)
     impact = result.get("impact")
-    if impact and (impact["entries"] or impact["tests"] or impact["kept"]):
+    if impact and (impact["entries"] or impact["tests"] or impact["kept"] or impact.get("files")):
         lines += ["", say("May be touched")]
+        named = ["%s (%s)" % (key, item["path"]) for item in impact.get("files") or () for key in item["by"]]
+        if named:
+            lines.append("  %s: %s" % (say("names a changed file"), ", ".join(named[:8]) + (say(" and %d more") % (len(named) - 8) if len(named) > 8 else "")))
         for title, items in (("entries", [e["entry"] for e in impact["entries"]]), ("tests", [t["key"] for t in impact["tests"]])):
             if items:
                 lines.append("  %s: %s" % (say(title), ", ".join(items[:8]) + (say(" and %d more") % (len(items) - 8) if len(items) > 8 else "")))

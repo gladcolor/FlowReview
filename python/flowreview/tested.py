@@ -48,6 +48,23 @@ def code_of(project):
     return whole.hexdigest()
 
 
+def data_of(root, paths):
+    """``{path: digest}`` of files that are not Python; None for one that is not there."""
+    out = {}
+    for path in paths:
+        at = os.path.join(root, path.replace("/", os.sep))
+        try:
+            st = os.stat(at)
+            if in_the_cloud(st) or st.st_size > 1 << 24:     # not fetched, and not read to its end
+                out[path] = "%d %d" % (st.st_size, st.st_mtime_ns)
+            else:
+                with open(at, "rb") as f:
+                    out[path] = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            out[path] = None
+    return out
+
+
 def _stood(project):
     """The size and the time of every Python file."""
     out = {}
@@ -227,6 +244,7 @@ def run(root, store, since="HEAD", scope="reach", python=None, say=print, was=No
     if found["tests"]["failing"]:
         found["tests"]["before"], found["tests"]["words"] = _before(project.root, since, files, found, python, say, was)
         _once_more(project.root, files, found, found["tests"]["before"], python, say)
+    found["data"], found["ended"] = data_of(project.root, [f["path"] for f in result["impact"]["files"]]), time.time()
     passing = {}                                 # name without its parameters -> how often it passed
     for name, came in found["tests"]["of"].items():
         name = name.partition("[")[0]

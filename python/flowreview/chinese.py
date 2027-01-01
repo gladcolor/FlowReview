@@ -221,6 +221,9 @@ TABLE = [
     ("Every changed step was seen to run on this code.", "每个改动的步骤都在这份代码上执行过。"),
     ("Every changed step was seen to run on this code ({n#} test[s|] passed).", "每个改动的步骤都在这份代码上执行过（{n} 个测试通过）。"),
     ("Reading could not establish whether the program is the same.", "光读代码无法确定程序是否还是原来的程序。"),
+    ("{n#} test[s|] pass[es|] on this code, and every changed step was seen to run.", "有 {n} 个测试在这份代码上通过，改动的每个步骤都执行过。"),
+    ("What is still open stands under “Not seen”.", "还没有弄清的见“未见证据”。"),
+    ("{n#} of {m#} changed step[s|] [were|was] seen to run (see “Not seen”).", "改动的 {m} 个步骤里，执行过 {n} 个（其余见“未见证据”）。"),
     ("{n#} test[s|] pass[es|] on this code.", "有 {n} 个测试在这份代码上通过。"),
     ("{n#} other[s|] failed before the change and fail[s|] in another way now: what that shows of it is for a person to say.",
      "另有 {n} 个测试改动之前就失败，现在仍然失败，只是报的错不同：这能说明什么，要由人来判断。"),
@@ -287,7 +290,7 @@ HEADINGS = {
     "only the first %d changed functions were watched": "只观察了前 %d 个改动过的函数",
     "noting the calls took too long and was ended early: later calls are missing": "记录调用花的时间太长，提前停止了：后面的调用没有记录",
     "The tests were run with another version set beside this one: run them again to see what the same inputs give": "上次运行测试时对比的是另一个版本：再运行一次，才能看到同样输入下的结果",
-    "Changed (%d)": "改动（%d）", "(outside functions)": "（函数之外）", "May be touched": "可能受影响",
+    "Changed (%d)": "改动（%d）", "(outside functions)": "（函数之外）", "May be touched": "可能受影响", "names a changed file": "写着被改文件的名字",
     "entries": "入口", "tests": "测试", "  kept %s “%s”: %s   (run it: %s)": "  保留的%s“%s”：%s   （运行：%s）",
 }
 _WORD = {"added": "新增", "removed": "删除", "changed": "改动", "moved": "移动", "renames": "改名", "text": "只有文字", "imports": "导入",

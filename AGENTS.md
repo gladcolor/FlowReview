@@ -64,7 +64,7 @@ what is done, what is verified, what is next). That is the whole handoff.
 ## Everyday commands (run from the repo root)
 
 ```bash
-python tools/run_tests.py            # all Python + JS tests (1085 + 274; about 25 minutes, the JS ones two of them: they type commands into every shell found)
+python tools/run_tests.py            # all Python + JS tests (1094 + 275; about 25 minutes, the JS ones two of them: they type commands into every shell found)
 python tools/run_tests.py python     # Python only; add a pattern: python "test_runs*.py"
 python tools/run_tests.py js         # JS only (uses VS Code's bundled Node)
 python tools/acceptance.py           # spec §8 end to end at the model level (38 checks)
@@ -139,6 +139,7 @@ its parameters and the sentences for its steps `account.py`, what kept runs show
 `outcome.py`; `media/checkflow.js` draws them (`tools/check.html?data=flow`, `&pick=impute_missing:3`).
 A tick there is a claim: `tests/python/test_review14.py` executes 138 small functions and holds every tick and finding
 against what they did. `veil.py` takes the values of passwords and keys out of what is shown.
+A changed file that is not Python is not read, but what has its name in a string counts as touched (`changecheck._named_files`).
 What the folder is compared with can be a moment (`asked.py`: seen, start, the last message). Only a person says
 `--mark seen`. A rule that says "wrong" where it cannot be sure does more
 harm than one that is missing: try a new one on real history before it stays.

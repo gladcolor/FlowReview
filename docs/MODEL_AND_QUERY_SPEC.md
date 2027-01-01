@@ -1241,7 +1241,8 @@ be compared with the working folder, so `--from` and `--until` together are refu
   "files": [{"path", "status", "from"?, "untracked"?}],
   "functions": [{"key", "file", "line", "kind", "test", "change", "behaviour", "steps", "signature"?, "from"?, "count"?}],
   "findings": [{"level", "kind", "text", "file", "line", "function", "before"?, "after"?, "lines"?, "cell"?, "report"?: {"line"}, "task"?: {"line"}, "shown"?}],
-  "impact": {"entries", "tests", "kept"},
+  "impact": {"entries", "tests", "kept", "files": [{"path", "by"}]},
+  "seen": {"ran", "of"},
   "tested"?: {"state": "current" | "stale", "passed", "failed", "errors", "skipped", "failing", "missing", "empty",
               "before"?: {test: "passed" | "same" | "other" | "unsteady" | "unknown"}, "own", "scope", "whole", "runner", "python", "at"},
   "answers"?: {"compared", "functions": [{"key", "file", "line", "state", "calls", "same", "differs", "many", "sure"?,
@@ -1419,8 +1420,20 @@ executed is a `not-run` finding with its file and line. `own` counts the tests t
 written or edited with the change; the `summary` says so. "Executed" is all this says of
 a step: whether a test looks at what the step produced is not known. What a test starts
 as a program of its own is not followed: where a changed step was not seen to run, the
-number of tests that started a Python program is told with it (`look`, `tests-cut`). The
-project's data files are not followed either: a result stays `current` when only they change.
+number of tests that started a Python program is told with it (`look`, `tests-cut`).
+
+**Files that are not Python.** A file that changed is not read, but what may depend on it is found by its name:
+`impact.files` has for each such file what names it in a string, `{"path", "by"}`: a function (`file::name`), also by
+a value of the module that is made from the name, or a file (`file`) where code outside of functions uses it or no use
+was found. Docstrings and comments do not count. These functions are treated as if they had changed: the tests that come
+to them are among `impact.tests` and are run, a test that reads `static/app.js` itself too. After an edit of one of these
+files the result is `stale`, as after an edit of the code (`data` and `ended` in `cache/tested.json`: their digests, and when
+the tests had run; what a test wrote itself is older than that). A document (`.md`, a picture) that only tests name is no
+`other-files` finding once these tests passed on it. Not found: a name that is put together from parts (`"conf" + ext`), a
+folder that is gone through (`glob("*.json")`), a path that comes from outside.
+
+**How far it reaches.** `seen`: `{"ran", "of"}`, the changed steps outside of tests that were seen to run on this code, by
+tests or kept runs, and all of them. The `summary` says it where tests passed and the verdict is `unknown`.
 
 **The same inputs, given to both versions.** The same command then asks what the changed
 functions answer. While the tests run, the calls of each changed function are noted (what it was given, what

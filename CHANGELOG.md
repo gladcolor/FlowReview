@@ -47,6 +47,11 @@ First version.
   A test that fails only together with other test files, or only now and then, is not held against it either.
   Tests that were there before the change are tried before those that came with it,
   and a test that came with it is marked as such, also where passing tests are counted.
+- When a file that is not Python changed (a configuration, a web page, a table), the tests that come to the code
+  that names it are found and run as well. Before, "no test reaches what changed" was said of a configuration that
+  two tests read.
+- A change of `requirements.txt` alone is no longer called "the same program".
+- Where tests passed and something is still open, the first line says how many of the changed steps were seen to run.
 - What two runs show by themselves is told: a call that went through and stops
   now, and a result that has no value any more. It is the first sentence of the
   page, and such a change is never said to hold. A step the run did not come to is

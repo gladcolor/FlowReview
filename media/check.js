@@ -448,9 +448,11 @@
 
   function touched(d) {
     const i = d.impact;
-    if (!i || !(i.entries.length || i.tests.length || i.kept.length)) return null;
+    const named = [].concat(...((i && i.files) || []).map((f) => f.by.map((key) => ({ key, path: f.path }))));
+    if (!i || !(i.entries.length || i.tests.length || i.kept.length || named.length)) return null;
     const line = (label, items, draw) => items.length ? h('p', { class: 'ck-touch' }, h('span', { class: 'ck-label', text: label }), items.slice(0, 10).map((x, n) => [n ? ', ' : '', draw(x)]), items.length > 10 ? ' ' + t('and {n} more', { n: items.length - 10 }) : '') : null;
-    return section('touched', t('What it may touch'), t('Everything that reaches a changed function, as far as reading can follow.'), [
+    return section('touched', t('What it may touch'), t('Everything that reaches a changed function or a changed file, as far as reading can follow.'), [
+      line(t('Names a changed file'), named, (x) => h('span', { text: (nameOf(x.key) || x.key) + ' (' + x.path + ')', title: x.key })),
       line(t('Starts here'), i.entries, (e) => flow(e.entry, nameOf(e.entry) || e.entry)),
       line(t('Tests'), i.tests, (x) => h('span', { text: nameOf(x.key), title: x.file })),
       i.kept.map((k) => h('p', { class: 'ck-touch' }, h('span', { class: 'ck-label', text: t(k.kind === 'check' ? 'Kept check' : k.kind === 'rule' ? 'Kept rule' : 'Kept scenario') }),
