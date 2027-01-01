@@ -1,6 +1,15 @@
 # The same inputs, given to both versions
 
-Status: **the owner said yes on 2027-01-01** ("做这个功能"), to this draft as it stands.
+Status: **the owner said yes on 2027-01-01** ("做这个功能"), to this draft as it stands. **Built the same day**; how it came out is in
+`docs/HANDOFF.md`, "The same inputs, before and now". What became otherwise than it stands here:
+
+- **What may speak against a report is stricter.** "The difference is steady" was not enough: in 46 small projects a second model made
+  a true report was called wrong. Now the input has to be the very same, the answer one before and one now in two runs of each, and both seen.
+- **Ids, durations and the time of the run** are recognised by being seen to move between two runs of the same code, not by how they look.
+  The design did not see that without this hardly any call of a project that writes the time into its records could be paired.
+- **Git in the copy** of the version before finds no repository the temporary folder happens to lie in.
+- **Proof 4 is not met.** The practice project's second change is not told by this: no test there reaches the changed functions. The part
+  that is given inputs by tests has nothing to say where there are none.
 
 ## Why
 

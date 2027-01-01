@@ -77,6 +77,8 @@ DEFAULT = [
     ("page=check&data=flow&pick=impute_missing:3", "preview-check-flow.png", 1100, 1800),
     # what a real assistant did to the demo, and what that did to its result
     ("page=check&data=live", "preview-check-live.png", 1100, 1840),
+    # every test passes, and three functions answer otherwise to the inputs of the tests
+    ("page=check&data=answers", "preview-check-answers.png", 1100, 1240),
     ("page=check&data=image&at=flows", "../../media/walkthrough/check.png", 1100, 1330),
     ("data=plumb&flow=all", "plumb/preview-dataflow-all.png", 1500, 1000),
     ("data=plumb", "plumb/preview-dataflow-bundled.png", 1500, 1000),

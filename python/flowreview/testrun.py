@@ -7,27 +7,32 @@ Started by ``tested.py`` as a program of its own, in the interpreter the person 
 This EXECUTES the project. It is one file without imports from this package, because the
 folder it lies in must not be on the path of the tests: a project has its own ``steps.py``.
 ``spec.json`` holds ``root``, ``out``, ``files`` (tests, relative to the root), ``watch``
-(the files whose lines are noted). The answer is written to ``out``.
+(the files whose lines are noted) and, where asked for, ``given`` (the functions whose calls are
+noted: ``given.py``, which is loaded by its path). The answer is written to ``out``.
 """
 
 import importlib.util
 import json
+import opcode
 import os
 import re
 import sys
 import threading
 
 LIMIT = 200          # names of failing tests that are kept
+RETURN, RAISE, AGAIN = (opcode.opmap.get(name) for name in ("RETURN_VALUE", "RAISE_VARARGS", "RERAISE"))
 
 
 class Lines:
     """Which lines of the watched files ran. From Python 3.12 on the interpreter reports each
     line once and then leaves it alone; before, a trace function is called for the watched files."""
 
-    def __init__(self, root, watch):
+    def __init__(self, root, watch, given=None):
+        self.given = self.noting = given         # the first is None where the interpreter tells it of calls itself
         self.wanted = {os.path.normcase(os.path.join(root, rel.replace("/", os.sep))): rel for rel in watch}
         self.known, self.ran, self.tool, self.lost = {}, {}, None, 0
         self.tests, self.starting = 0, set()     # tests begun; those that started a Python program
+        self.tracer = self._call                 # one object: what a test puts in its place is not compared, which could be its code
         sys.addaudithook(self._starts)
 
     def of(self, filename):
@@ -38,6 +43,8 @@ class Lines:
 
     def start(self):
         watcher = getattr(sys, "monitoring", None)
+        if self.given is not None and self.given.start():
+            self.given = None                    # it listens by itself
         for tool in (4, 3) if watcher else ():
             if watcher.get_tool(tool) is None:
                 watcher.use_tool_id(tool, "flowreview")
@@ -45,8 +52,8 @@ class Lines:
                 watcher.set_events(tool, watcher.events.LINE)
                 self.tool = tool
                 return
-        threading.settrace(self._call)
-        sys.settrace(self._call)
+        threading.settrace(self.tracer)
+        sys.settrace(self.tracer)
 
     PROGRAM = re.compile(r"(?:^|[\s/\\'&|;(\x22])(?:python[\d.]*w?|pytest|pyw?)(?:\.exe)?(?=[\s'\x22]|$)|^\S+\.py(?=\s|$)", re.I)
 
@@ -69,17 +76,17 @@ class Lines:
         """Before each test: a test that sets a trace function of its own, or takes ours away,
         ends the noting for itself only. How many did is counted."""
         self.tests += 1
-        if self.tool is None and sys.gettrace() != self._call:
+        if self.tool is None and sys.gettrace() is not self.tracer:
             self.lost += 1
-            threading.settrace(self._call)
-            sys.settrace(self._call)
+            threading.settrace(self.tracer)
+            sys.settrace(self.tracer)
 
     def stop(self):
         if self.tool is not None:
             sys.monitoring.set_events(self.tool, 0)
             sys.monitoring.free_tool_id(self.tool)
             return
-        self.lost += sys.gettrace() != self._call
+        self.lost += sys.gettrace() is not self.tracer
         sys.settrace(None)
         threading.settrace(None)
 
@@ -91,13 +98,31 @@ class Lines:
 
     def _call(self, frame, event, arg):
         lines = self.of(frame.f_code.co_filename)
-        if lines is None:
+        given = self.given if self.given is not None and self.given.of(frame.f_code) else None
+        if lines is None and given is None:
             return None
-        lines.add(frame.f_lineno)
+        if lines is not None:
+            lines.add(frame.f_lineno)
+        error, several = None, False
+        if given is not None:
+            given.begin(frame)
 
         def inside(frame, event, arg):
+            nonlocal error, several
             if event == "line":
-                lines.add(frame.f_lineno)
+                if lines is not None:
+                    lines.add(frame.f_lineno)
+            elif given is not None:
+                if event == "exception":
+                    new = arg[1] if arg[1] is not None else arg[0]
+                    several = several or error is not None and new is not error
+                    error = new
+                elif event == "return":          # also told when an error leaves the function: then the last thing done was no return
+                    last, with_ = frame.f_code.co_code[frame.f_lasti:][:2]
+                    gone = error is not None and last != RETURN
+                    # one that goes on after `finally`, where another was caught on the way: which one it is, nobody says
+                    given.end(frame, arg, (given.UNKNOWN if several and (last == AGAIN or last == RAISE and not with_) else error) if gone else None)
+                    error = None
             return inside
         return inside
 
@@ -200,10 +225,28 @@ def from_folder(root):
 def with_pytest(files, out, lines):
     import pytest
 
+    given, top = lines.noting, [os.getcwd()]
+
+    def place(nodeid):
+        """(the file of a test from the root, its name in it): pytest may name it from another folder."""
+        file, _, name = nodeid.partition("::")
+        return os.path.relpath(os.path.join(top[0], file), given.root).replace("\\", "/"), name
+
     class Plugin:
+        @staticmethod
+        def pytest_configure(config):
+            top[0] = str(getattr(config, "rootpath", None) or getattr(config, "rootdir", top[0]))
+
         @staticmethod
         def pytest_runtest_logstart(nodeid, location):
             lines.again()
+            if given is not None:
+                given.test(*place(nodeid))
+
+        @staticmethod
+        def pytest_runtest_logfinish(nodeid, location):
+            if given is not None:
+                given.test(None, None)
 
         @staticmethod
         def pytest_runtest_logreport(report):
@@ -216,11 +259,15 @@ def with_pytest(files, out, lines):
         def pytest_collectreport(report):
             if report.outcome == "failed":
                 out.failed(report.nodeid, report.longreprtext, collecting=True)
+                if given is not None:
+                    given.lost.add(place(report.nodeid)[0])
 
     # no folder of its own in the project; no worker processes, whose lines nobody would note;
     # no second tool that listens to which lines run
-    args = ["-p", "no:cacheprovider"] + (["-n0"] if importlib.util.find_spec("xdist") else []) \
-        + (["--no-cov"] if importlib.util.find_spec("pytest_cov") else [])
+    loads = not os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD")     # else they are there and pytest does not know their options
+    # one file that does not load is no reason to ask none of the others
+    args = ["-p", "no:cacheprovider", "--continue-on-collection-errors"] + (["-n0"] if loads and importlib.util.find_spec("xdist") else []) \
+        + (["--no-cov"] if loads and importlib.util.find_spec("pytest_cov") else [])
     code = int(pytest.main(args + files, plugins=[Plugin()]))
     if code == 5 and not out.of:
         out.empty.extend(files)
@@ -230,13 +277,39 @@ def with_pytest(files, out, lines):
     return "pytest ended with %d; what it printed says why" % code
 
 
+def _not_loaded(suite):
+    """Whether a file could not be imported: then unittest puts a test in its place that fails. No test is asked what it is."""
+    import unittest
+    return any(_not_loaded(t) if type(t) is unittest.TestSuite else type(t).__name__ == "_FailedTest" for t in suite)
+
+
+def _said(noting):
+    """What was noted. That it cannot be written down must not cost what the tests came to."""
+    told = noting.told()
+    try:
+        json.dumps(told)
+        return told
+    except (TypeError, ValueError, RecursionError):
+        return dict(told, calls={})
+
+
 def with_unittest(root, files, out, lines):
     import unittest
+    given = lines.noting
 
     class Result(unittest.TextTestResult):
         def startTest(self, test):
             super().startTest(test)
             lines.again()
+            module = type(test).__module__
+            file = getattr(sys.modules.get(module), "__file__", None)
+            if given is not None and file:
+                given.test(os.path.relpath(os.path.abspath(file), root).replace("\\", "/"), test.id()[len(module) + 1:])
+
+        def stopTest(self, test):
+            super().stopTest(test)
+            if given is not None:
+                given.test(None, None)
 
         def addSuccess(self, test):
             super().addSuccess(test)
@@ -275,6 +348,8 @@ def with_unittest(root, files, out, lines):
         found = unittest.TestLoader().discover(folder, pattern=name, top_level_dir=top)
         if not found.countTestCases():
             out.empty.append(rel)
+        if given is not None and _not_loaded(found):
+            given.lost.add(rel)
         suite.addTests(found)
     unittest.TextTestRunner(resultclass=Result, buffer=False).run(suite)
 
@@ -286,7 +361,13 @@ def main():
     sys.path[:] = [root] + [p for p in sys.path if os.path.abspath(p or ".") != here]
     reach(sources(root, spec["files"], bool(spec.get("apart"))), bool(spec.get("apart")))
     sys.argv = ["pytest"] + spec["files"]
-    outcomes, lines, broken = Outcomes(root), Lines(root, spec["watch"]), None
+    noting = None
+    if spec.get("given"):
+        found = importlib.util.spec_from_file_location("_flowreview_given", os.path.join(here, "given.py"))
+        module = importlib.util.module_from_spec(found)
+        found.loader.exec_module(module)
+        noting = module.Given(root, spec["given"]["wanted"], spec["given"]["tests"], spec["given"].get("only"))
+    outcomes, lines, broken = Outcomes(root), Lines(root, spec["watch"], noting), None
     runner = "pytest" if importlib.util.find_spec("pytest") else "unittest"
     lines.start()
     try:
@@ -300,10 +381,12 @@ def main():
         broken = "%s: %s" % (type(exc).__name__, exc)
     finally:
         lines.stop()
+        if noting is not None:
+            noting.stop()
     with open(spec["out"], "w", encoding="utf-8") as f:
         json.dump({"runner": runner, "tests": outcomes.told(), "broken": broken, "lost": lines.lost, "started": len(lines.starting),
                    "foreign": bool(spec.get("apart")) and from_folder(spec["apart"]),
-                   "python": sys.version.split()[0],
+                   "python": sys.version.split()[0], "given": _said(noting) if noting is not None else None,
                    "lines": {rel: sorted(found) for rel, found in lines.ran.items() if found}}, f)
 
 

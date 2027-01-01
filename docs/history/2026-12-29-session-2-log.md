@@ -734,3 +734,38 @@ The goal was put to me again (by the hook; no word of the owner). I had offered 
 **What I did not do**: build it. The hook repeats the goal; it does not choose between the ways I put to the owner. It waits for their yes.
 
 **What the owner decided** (2027-01-01, asked with two questions): "做这个功能 (Recommended)"; the documents: "提交并推送 (Recommended)".
+
+## 2027-01-01: the same inputs, given to both versions
+
+Built after the owner's yes, from the design as it stood. The button is the one that was there, *Run its tests…*. While the tests run, the calls of each changed function are noted; the same tests then run on the version before, and for the same input the two answers are set side by side. The page, the command line and the finding list say for which inputs the answer is another one.
+
+**The first build was nearly blind, and every test passed.** I had planned to plant faults in tested functions and count how many are told, with a second instrument beside it: the script of the first trial, written before. It saw differences where the new part said "never given the same". The reason: this project writes the time into its records, so no input was ever the same to the letter. Values were also cut off where they are long. Now the time of the run is written as the time of the run, and a long value has a digest to its end. Of 1,236 calls of the same code run twice, 1,236 were then recognised.
+
+**Ids and durations** came next, from the real commits. An id is not recognised by how it looks. The same code is run twice, and what moves each time, on both versions, is taken for what it is.
+
+**Then Codex was asked to break it** (GPT-6.3 Astra, in a clean copy without private names). It wrote 93 small projects and reproduced 61 defects: 20 differences that were none, 26 times "the same" without a reason, 13 tests that ran otherwise because they were watched, 2 crashes. This was worth more than all my own tests. The describing half was written anew for it. What I took from it as a rule: nothing of the project is asked anything while its values are described, not even whether two types are equal.
+Three things I left as they are: a member of an enum is the same by its name; `Decimal("1.0")` and `Decimal("1.00")` are written differently; handing over a function's own default counts as leaving it at the default.
+
+**One more that the cases of the review showed, when they all ran together**: a function that was called was told as "no test calls it". Two files had the same function at the same line, and to Python two such pieces of code are equal. They are told apart by identity now.
+
+**Then Codex looked at the repair**, as a stranger, with 177 new projects: 46 behaved as they should. In 46 others a report that said "the results stay the same" was called wrong although it was right. Each had another cause: two ids that changed places, a call that came once more, 1 that became 1.0 behind the hundredth item, a module named in the sentence and a method of a class that changed. I drew two conclusions.
+
+- **Repairing one cause after the other is not enough.** What may speak against a report is now a question of its own, and a strict one: the very same input, one answer before and one now, each seen twice, both values seen, in the test's own thread. Everything else that differs is a thing to look at. So the next weakness, which will come, costs a look and no false accusation.
+- **Where to stop.** What a project can really meet is repaired. Not repaired, and written down in the reference: whether a list that comes back is the same one or a copy, a class that the function itself changes, the memory layout of an array, a function that `exec` makes under the name of another file.
+
+**What I found on the way, and nobody had asked about**: the version before the change lies in the temporary folder, and on the owner's machine that folder lies in a repository, because the home folder is one. A test that runs a Git command there would have found it, and a `git add` in a test would have written into it. Git is now told not to look above the copy. The single call on both versions (*Run it before and after…*, in use since 2026-12-30) had the same hole. No test had done it: what that repository has staged and its history are older than this project.
+
+**The real commits once more, and a fault of my own.** One function of a real project holds 3 MB of records in three ways, and my limit for one value was too low since the repair: 23 of its 35 calls could not be compared. I raised the limit. That made it worse elsewhere, and only the repetition of all commits showed it: this one function now took the 90 seconds that all of them share, and another one, with a true difference, was called "the same" from 9 of its 194 calls. One function may use 30 of the 90 seconds now. The page had said that calls were missing, but the word beside it was "the same". The next repetition showed what the share did: each run stopped where its time was over, each at other calls, and nothing had a counterpart any more. The later runs note the calls the first one noted now. Three repetitions of 32 commits for one limit; no test of mine would have shown either.
+
+**A mistake of reading**: I took a file of results from two hours before for the new one, and looked for a fault in a test that had been repaired long since. It cost half an hour. An old result has to be deleted before its run is repeated.
+
+**The numbers at the end.** 24 real commits of two private projects, run in clones: 145 changed functions, 111 called by the tests, 53 answer as before, 20 otherwise (all read, all true), 38 could not be compared. Of the 21 differences the first trial had there, 14 are told, 5 are "cannot be compared", 2 are not told. Of 60 planted faults 33 are told, 8 of these where every test passes, and all 28 that a second instrument saw. One proof of the design is not met: the practice project's second change is not told, because no test there reaches it.
+Python 1076 tests (2 skipped), JS 274, acceptance 38 of 38, real VS Code 48 of 48.
+
+**A difference that was none, found by reading.** I read every difference the repetitions told, and one was false: a function of this project that runs Git. What it is given has an id in it, such calls were paired by their number in the test, and the new version makes one call more before. So a call from before an edit stood beside one from after it. They are paired by their place among the calls that are alike now, and where there is one more or one less of these, another answer is "not compared".
+
+**Two at once.** At the very end I ran one test file on two versions of Python at the same moment, only to save time, and six tests failed. The single call on both versions (in use since 2026-12-30) gives the temporary files of a test fixed names, so that both sides have the same, in one fixed folder for all projects. Whoever began second emptied it under the first. Two windows, or two assistants at work, would have done that. Each project has a folder of its own now. Two runs of one and the same project at one moment still share it.
+
+**What the owner decided** (2027-01-01, asked with one question, after the result and what it does not do had been shown): "提交、推送并更新 (Recommended)".
+
+**Two guesses I had written down as probable, and then tried**: that one difference lies beyond the calls that are noted (wrong: the list of countries it needs is loaded in another test on the version before, and calls are paired within one test), and that two planted faults are missed for a weakness of the comparison (wrong: in one the tests go through the command line, which is not followed; in the other the input is so large that the durations in it are part of a digest).

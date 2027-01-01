@@ -196,6 +196,13 @@ def blobs(root, commit, paths, largest=MAX_FILE_BYTES):
     return out
 
 
+def apart(folder):
+    """For a program that runs in a version that was laid out: a Git command in it must not find a repository that
+    the temporary folder happens to lie in."""
+    above = os.path.dirname(os.path.realpath(folder))
+    return {"GIT_CEILING_DIRECTORIES": os.pathsep.join([above] + [p for p in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep) if p])}
+
+
 def lay_out(root, commit, folder, was=None):
     """Write the files of a version into ``folder``: those of a commit, or as they stood at a
     moment that was kept (``was``, see ``standing``). Large files and links come as Git has them."""

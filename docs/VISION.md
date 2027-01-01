@@ -241,9 +241,12 @@ Said plainly, because a position is only useful with its gaps:
 - **"Executed" is not "judged".** When a person asks, the tests that reach a
   change are run, and each changed step that none of them executed is named.
   A step that was executed may still be wrong: whether a test looks at what
-  the step produced is not known. What a test starts as a program of its own
-  is not followed, so a project tested through its command line is mostly
-  *not seen*.
+  the step produced is not known. The inputs of the tests are given to both
+  versions, so a changed function that answers otherwise is told of even
+  where every test passes; whether the new answer is the right one is the
+  person's to say. Where no test comes, nothing is compared. What a test starts
+  as a program of its own is not followed, so a project tested through its
+  command line is mostly *not seen*.
 - **It knows what was asked for only by its names.** The words of the task are
   not in Git; a person pastes them. What the task says of functions, files and
   values is looked up, "do not change" first of all. A change that does

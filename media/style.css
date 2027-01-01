@@ -954,6 +954,17 @@ body.overview-page { overflow: auto; }
 .cf-table tr.other th code { font-weight: 600; }
 .cf-table tr.other td:nth-child(3) code { color: var(--changed); }
 .cf-param code { text-decoration: none; }
+.ci-func { margin-top: 14px; }
+.ci-head { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+.ci-head b { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.ci-func .cf-scroll { margin-top: 4px; }
+.ci-table { min-width: 0; }
+.ci-table th, .ci-table td { vertical-align: top; max-width: 44ch; overflow-wrap: break-word; }
+.ci-table .ci-given { min-width: 20ch; overflow-wrap: anywhere; }
+.ci-table .ci-given code { display: block; }
+.ci-table tr.other .ci-given code { font-weight: 400; }
+.ci-table tr.other td:nth-child(3) code { color: inherit; }
+.ci-table tr.other td.ci-now code { color: var(--changed); }
 .cf-more { margin-top: 8px; }
 .cf-by { display: inline-flex; align-items: center; gap: 9px; font-variant-numeric: tabular-nums; }
 .cf-lean { position: relative; display: inline-block; width: 92px; height: 8px; border-radius: 2px; background: linear-gradient(var(--muted), var(--muted)) 50% 0 / 1px 100% no-repeat, color-mix(in srgb, var(--fg) 8%, transparent); }

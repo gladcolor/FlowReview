@@ -1244,6 +1244,9 @@ be compared with the working folder, so `--from` and `--until` together are refu
   "impact": {"entries", "tests", "kept"},
   "tested"?: {"state": "current" | "stale", "passed", "failed", "errors", "skipped", "failing", "missing", "empty",
               "own", "scope", "whole", "runner", "python", "at"},
+  "answers"?: {"compared", "functions": [{"key", "file", "line", "state", "calls", "same", "differs", "many", "sure"?,
+               "through"?, "reads"?, "examples"?: [{"test", "given": [[name, text]], "differences": [{"at", "before", "now"}]}]}],
+               "why"?, "first"?, "cut"?} | {"other": true},
   "numbers"?: {"found", "missing", "short", "read", "unread", "values", "run"?},
   "flows"?: […], "ran"?: {…}, "stands"?: "…",
   "told": "the result as text" }
@@ -1267,8 +1270,8 @@ it the exit is 0. An error is 1.
 
 | Level | Kinds |
 |---|---|
-| `wrong` | `syntax`, `import` (the project does not have it), `name` (nothing defines it), `attribute` (a module of the project does not have it), `call` (it does not fit the function it calls), `unpack` (a function gives back another number of values than a caller takes apart), `flow-unset` (a name is read and no way there sets it), `run-fails` (where runs are kept: the call of a kept run went through before the change and stops on this code; `look` where the error comes from outside, such as a missing file or library, or an input file is another one), `tests-fail` (tests of the project fail on this code), `kept-fails` (a kept check, rule or scenario failed on this code), `report-path` and `report-claim` (what the report says it added, changed or removed is not so), `report-tests` (tests pass, and there are none, or some failed when they were run on this code), `report-same` (the report says that the behaviour or the results stay the same, of the whole change, and the same call gives something else now, run with `--beside`, with the same input and the same result when it is repeated; `look` where one of these is not so or the sentence speaks of a part; `unseen` where nothing was run), `asked-not-to` (the task says plainly that it must stay, and it changed), `asked-missing` (the task says to add it, and it is not there) |
-| `look` | `import-gone` (a file that was imported is gone or has another name, and an import of it is left; a library of that name may be meant, so it is not `wrong`, but the verdict is not `holds` either), in the code: `value`, `condition`, `signature`, `shift` (a value given by place lands in another argument), `guard` (a check that stopped the program is gone), `hidden-error` (an error is caught and dropped), `effect` (it writes, deletes, uses the network, reads the environment, starts a program), `random`, `machine-path` (a path of one computer), `stub`, `placeholder`, `unused-argument`, `unused-value`, `unused-function`, `unreachable`, `library`, `import-swapped`, `defined-twice` (the name of the new definition was in use in that scope: whoever calls the one that was there gets this one, and where a call does not fit it, that is `call`, `wrong`); of the runs: `result-empty` (the same call gave a value before and gives None, not a number or nothing now); of the data flow: `flow-unset`, `flow-unread`, `flow-input`, `flow-key`, `flow-back`, `flow-gap`; in tests: `test-removed`, `test-empty`, `test-skipped`, `test-fewer`, `test-hidden`, `test-expectation`, `test-replaced` (another test of the same name in the same scope is never run any more); in the report: `report-name`, `report-claim`, `report-unsaid` (it changed and nothing in the report names it: not the function, the file, a name that is new in it, or the new value in figures or words), `report-value` (where runs are kept: the report gives a value by name, and the run on this code gave another), `report-same` ("nothing changed", and something did), `report-tests` (tests pass, and only some of them were run, or another number did); in the task: `asked-not-to` (the sentence has more to it, and is quoted), `asked-same` (what the program does was to stay, and something speaks against it), `asked-untouched` (the change does not touch what the task is about), `asked-beyond` (it changed, and the task names other things), `asked-value` (a value of the task is in nothing that was written), `asked-missing` (it was to go, and is still defined) |
+| `wrong` | `syntax`, `import` (the project does not have it), `name` (nothing defines it), `attribute` (a module of the project does not have it), `call` (it does not fit the function it calls), `unpack` (a function gives back another number of values than a caller takes apart), `flow-unset` (a name is read and no way there sets it), `run-fails` (where runs are kept: the call of a kept run went through before the change and stops on this code; `look` where the error comes from outside, such as a missing file or library, or an input file is another one), `tests-fail` (tests of the project fail on this code), `kept-fails` (a kept check, rule or scenario failed on this code), `report-path` and `report-claim` (what the report says it added, changed or removed is not so), `report-tests` (tests pass, and there are none, or some failed when they were run on this code), `report-same` (the report says that the behaviour or the results stay the same, of the whole change, and the same call gives something else now, run with `--beside`, with the same input and the same result when it is repeated; `look` where one of these is not so or the sentence speaks of a part; `unseen` where nothing was run; or a changed function answers otherwise to the inputs of the tests, see `answers` below), `asked-same` (the task says of a function it names that it must stay as it is, and given the same inputs that function answers otherwise), `asked-not-to` (the task says plainly that it must stay, and it changed), `asked-missing` (the task says to add it, and it is not there) |
+| `look` | `import-gone` (a file that was imported is gone or has another name, and an import of it is left; a library of that name may be meant, so it is not `wrong`, but the verdict is not `holds` either), in the code: `value`, `condition`, `signature`, `shift` (a value given by place lands in another argument), `guard` (a check that stopped the program is gone), `hidden-error` (an error is caught and dropped), `effect` (it writes, deletes, uses the network, reads the environment, starts a program), `random`, `machine-path` (a path of one computer), `stub`, `placeholder`, `unused-argument`, `unused-value`, `unused-function`, `unreachable`, `library`, `import-swapped`, `defined-twice` (the name of the new definition was in use in that scope: whoever calls the one that was there gets this one, and where a call does not fit it, that is `call`, `wrong`); of the runs: `result-empty` (the same call gave a value before and gives None, not a number or nothing now), `other-answer` (given the same inputs by the tests, a changed function answers otherwise than before the change: see `answers` below); of the data flow: `flow-unset`, `flow-unread`, `flow-input`, `flow-key`, `flow-back`, `flow-gap`; in tests: `test-removed`, `test-empty`, `test-skipped`, `test-fewer`, `test-hidden`, `test-expectation`, `test-replaced` (another test of the same name in the same scope is never run any more); in the report: `report-name`, `report-claim`, `report-unsaid` (it changed and nothing in the report names it: not the function, the file, a name that is new in it, or the new value in figures or words), `report-value` (where runs are kept: the report gives a value by name, and the run on this code gave another), `report-same` ("nothing changed", and something did), `report-tests` (tests pass, and only some of them were run, or another number did); in the task: `asked-not-to` (the sentence has more to it, and is quoted), `asked-same` (what the program does was to stay, and something speaks against it), `asked-untouched` (the change does not touch what the task is about), `asked-beyond` (it changed, and the task names other things), `asked-value` (a value of the task is in nothing that was written), `asked-missing` (it was to go, and is still defined) |
 | `unseen` | `not-run` (neither a kept run nor the tests executed it on this code), `tests-changed` (the tests pass, but this change made them weaker), `tests-cut` (something kept tests from running or from being followed), `dynamic`, `unread` (the syntax of a newer Python), `away` (files whose contents are only in the cloud, OneDrive for example: changed ones, and those that may use what changed; no check fetches them, and a file that is as Git has it is read from there), `base-unread`, `outside`, `other-files` (not Python, or a repository inside this folder), `truncated`, `report-tests`, `report-number`, `asked-unread` (the task is too long to be read) |
 
 A problem that was there before the change is not a finding of the change.
@@ -1384,7 +1387,7 @@ for an assistant, stays English.
 asks for it, with the Python that starts it:
 
 ```
-python python/flowreview_record.py --root <project> --changed [--since REF] [--tests reach|all|none] [--store DIR]
+python python/flowreview_record.py --root <project> --changed [--since REF | --from MOMENT] [--tests reach|all|none] [--store DIR]
 ```
 
 First the kept checks, rules and scenarios on what changed whose last result is not of
@@ -1406,6 +1409,70 @@ a step: whether a test looks at what the step produced is not known. What a test
 as a program of its own is not followed: where a changed step was not seen to run, the
 number of tests that started a Python program is told with it (`look`, `tests-cut`). The
 project's data files are not followed either: a result stays `current` when only they change.
+
+**The same inputs, given to both versions.** The same command then asks what the changed
+functions answer. While the tests run, the calls of each changed function are noted (what it was given, what
+came back or which error was raised, and what it left in its arguments). The same test files then run on the version
+before, which is laid out in the temporary folder, and the calls one test makes with the same input are set side by side. Files in
+which something differs, or in which the inputs differ by a name or a duration only, run once more on both sides: what does not give the same twice is
+`unsteady` and is not told as a difference. So the tests run up to four times, and a file in which
+a test fails, or which does not load on the version before, one time more. Watched are the functions that changed and have a version before, under
+their old name where they have a new one, and the functions that read a value of a module or a
+class that changed (`reads` names it): 60 at most, and `first` says so when there are more.
+
+`answers` is there while the result is `current`, and `{"other": true}` when it was made against
+another version than the one the check compares with now. `state` of a function is one of
+
+| `state` | |
+|---|---|
+| `differs` | given the same, it answered otherwise in `differs` of `differs` + `same` calls; `examples` has the first three |
+| `same` | it answered the same in every call that could be compared (`same` of them) |
+| `none` | no test calls it |
+| `missed` | it is called where calls are not noted: outside of any test (`setUpModule`, an import), or after the last call that is |
+| `alone` | the version before was never given the same |
+| `unknown` | what it is given or gives back cannot be seen to its end: an open file, a connection, a value cut off at a limit; or which error left it is not known |
+| `unsteady` | it gives something else each time it is run |
+| `generator` | it gives its results one by one |
+
+`many` is how often it was called in all. `left` counts the calls nothing is said of; the page and the text say that number beside "the
+same", and a function that has one is never "seen to be the same".
+
+**How many calls are noted.** Of one function at most 20 in a test; 4 once 300 are noted, 1 after 1,200, none after 3,000. Of
+a value up to 600,000 parts are read, and writing down what the calls were given takes at most 90 seconds for all functions and 30 for
+one; the slower a function, the fewer calls of one test are noted, so that many tests come in. The version before notes the calls
+that were noted on the code as it is. Calls are set side by side within one test only: what a program loads once and keeps is
+loaded by whichever test comes first, and that can be another one on each version.
+
+Two inputs are the same when each argument is equal by value, or is left at its default on both
+sides: a default that changed is a change of what the function answers. A parameter the other
+version does not have counts only when it is left at its default. Objects are held against each
+other by the attributes both versions have. Where only the order of a given `dict` or of the columns of a table differs, they are the same input, and an answer that differs then is
+`unknown`; so it is where one list or object stands in two places of one input and in one place of the other. What each run makes up is no other input. The time it is now and the name of a temporary folder are
+written as what they are (`<now: YYYY-MM-DDThh:mm:ss>`, `<temp>`). Any
+name or id, and how long something took, is recognised by running the same code twice: where it moves on both versions and nothing else
+in the input differs, the calls are the same one, and what moved of the value (not what it begins or ends with) is replaced in the answers too (`<made up: session.id>`). Another number is another
+input, always. An input that was not seen to its end makes the call `unknown`, also where the answers agree. A number of an answer that is called like a duration, in a file that
+reads a clock, is no other answer: where it is another one each time it is left out, and else the call is `unknown`. Called several times with the same, a function
+is compared answer by answer in the order of the calls; where the number of calls or only the order of the answers is another one, that is `unknown` too. A value too long to be told part by part is held against the other by a digest, to its end.
+
+Nothing of the project is asked anything for this: no `repr`, `==`, property or `__getattr__` of its classes runs while a value is described.
+A test can notice a few things all the same: an argument that no weak reference can point to (a list, say) lives until the function returns, also when the function drops
+it earlier; the others have one weak reference more; before Python 3.12 both hold of every argument and of an error that was caught. And there, a function in which several errors were under way has "not known" in place of the one that left it.
+
+**What "the same" does not say.** It is said of values. Not told: whether what comes back is the very list that was given or a copy of it; an attribute
+that only one version has, when its name begins with `_` or it was there from the start; something the function did to its own class or module; what it did to an argument it was not given.
+Two functions are told apart by file, line and name, so one that `exec` makes under the name of a file is taken for that file's.
+`through` names a changed function it calls that answers
+otherwise too; these come last. `direct` has the test files that call the function itself and show it *plainly*: given the very same, with nothing that had to be recognised or put
+in order, it gave one answer before and one now, each twice, in the thread of the test, and both values were seen (not only a digest, and not only more of it). `sure` is set when one of these files was not edited with the change.
+`why` stands in place of the functions when the version before could not be run at all.
+
+An `other-answer` finding is of level `look` and does not decide the verdict: most changes are
+meant to change something. It decides where somebody said otherwise. "The results stay the same" in the
+report (`report-same`), when the sentence is about the whole change or names the function, and "must stay
+the same" in the task (`asked-same`), when the task names the function, are `wrong` for a
+function that is `sure`, and `look` for the others. That every call gave the same is
+said with the number of calls. It is not taken for more than that: the verdict needs what it needed before.
 
 **Numbers.** A number of the report counts as found when a file under
 `--against` holds a value that rounds to it, a percentage or its share included.

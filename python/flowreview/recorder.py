@@ -181,7 +181,10 @@ def _feed(h, value, budget, depth=0):
             raise _TooLarge
         _spend(budget, nbytes)
         h.update(("nd:%s:%s:" % (value.dtype, tuple(value.shape))).encode())
-        h.update(value.tobytes())
+        if getattr(value.dtype, "hasobject", False):     # the array holds only where they lie: another place in every run
+            _feed(h, value.tolist(), budget, depth + 1)
+        else:
+            h.update(value.tobytes())
     elif dataclasses.is_dataclass(type(value)):
         held = _members(value)
         if set(getattr(value, "__dict__", ())) - {name for name, _ in held}:
@@ -811,8 +814,10 @@ def _load_function(root, relpath, qualname):
     return obj
 
 
-#: where a test puts its temporary files: the same place each time, or their names would differ
-TEST_FILES = os.path.join(tempfile.gettempdir(), "flowreview-test-files")
+def _test_files(project):
+    """Where a test puts its temporary files: the same place each time, or their names would differ, and another one
+    for each project, since two can be recorded at once and each begins by emptying its own."""
+    return os.path.join(tempfile.gettempdir(), "flowreview-tests-" + sha(os.path.normcase(os.path.realpath(project)), 8))
 
 
 class _Names:
@@ -841,9 +846,9 @@ def _steady(names=("numpy", "torch")):
         sys.modules["torch"].manual_seed(0)
 
 
-def _run_test(root, relpath, qualname, how, tracer):
+def _run_test(root, relpath, qualname, how, tracer, files):
     """Run one test of the project the way its tests are run, and watch it and what is set up for
-    it. Returns what kept it from passing, or None."""
+    it, with its temporary files in ``files``. Returns what kept it from passing, or None."""
     def on():
         _steady()
         sys.settrace(tracer.global_trace)
@@ -893,7 +898,7 @@ def _run_test(root, relpath, qualname, how, tracer):
                 said = "%s: %s" % (call.excinfo.typename, call.excinfo.value)
                 told["why"] = said if report.outcome == "failed" else "the test was skipped: %s" % call.excinfo.value
 
-    args = [relpath + "::" + qualname.replace(".", "::"), "-q", "--tb=line", "-p", "no:cacheprovider", "--basetemp", os.path.join(TEST_FILES, "pytest")] \
+    args = [relpath + "::" + qualname.replace(".", "::"), "-q", "--tb=line", "-p", "no:cacheprovider", "--basetemp", os.path.join(files, "pytest")] \
         + (["-n0"] if importlib.util.find_spec("xdist") else []) + (["--no-cov"] if importlib.util.find_spec("pytest_cov") else [])
     code = int(pytest.main(args, plugins=[Watch()]))
     return told["why"] or (None if told["ran"] else "pytest did not run it (it ended with %d; what it printed says why)" % code)
@@ -1423,10 +1428,11 @@ def record(root, entry, script_args=None, call_args=None, call_kwargs=None, labe
     status, error, result = "ok", None, None
     old_temp = tempfile.tempdir, tempfile._name_sequence
     if test:                    # a folder of its own: what an earlier run left behind would take the names
-        shutil.rmtree(TEST_FILES, ignore_errors=True)
+        files = _test_files(stands_for or root)
+        shutil.rmtree(files, ignore_errors=True)
         try:
-            os.makedirs(os.path.join(TEST_FILES, "tmp"), exist_ok=True)
-            tempfile.tempdir = os.path.join(TEST_FILES, "tmp")
+            os.makedirs(os.path.join(files, "tmp"), exist_ok=True)
+            tempfile.tempdir = os.path.join(files, "tmp")
         except OSError:
             pass
     _WATCH.start(root, store)   # which files it opens, from here to the end of the call
@@ -1435,7 +1441,7 @@ def record(root, entry, script_args=None, call_args=None, call_kwargs=None, labe
             _steady(())
         if test:
             sys.argv = [path]
-            error = _run_test(root, relpath, qualname, test, tracer)
+            error = _run_test(root, relpath, qualname, test, tracer, files)
             status = "failed" if error else "ok"
         elif qualname:
             sys.argv = [path]       # a function is not started with the recorder's own options
@@ -1490,7 +1496,7 @@ def record(root, entry, script_args=None, call_args=None, call_kwargs=None, labe
         art.append(item)
     os.chdir(old_cwd)
     if test:
-        shutil.rmtree(TEST_FILES, ignore_errors=True)
+        shutil.rmtree(files, ignore_errors=True)
     sys.path[:] = old_path
     if inside and old_pythonpath is None:
         os.environ.pop("PYTHONPATH", None)
@@ -1878,14 +1884,21 @@ def _run_beside(args, parser):
 
 def _run_changed(args):
     """What speaks for a change, run; then the quick check, which reads what it showed."""
-    from . import changecheck, tested
+    from . import asked, changecheck, tested
     from .store import Store
     try:
         store = Store(args.root, args.store)
-        if tested.run(store.root, store, args.since, args.tests, say=report) is None and args.tests != "none":
+        then = asked.moment(store.root, args.moment) if args.moment else None
+        if args.moment and then is None and args.moment != "auto":
+            raise FlowReviewError("moment-missing", "how the folder stood then is not kept, or it has gone to another branch since")
+        since, was = (then["commit"], then["files"]) if then else (args.since, None)
+        if tested.run(store.root, store, since, args.tests, say=report, was=was) is None and args.tests != "none":
             report("\nNo test of the project reaches what changed, as far as reading can follow." if args.tests == "reach"
                    else "\nThe project has no tests.")
-        result = changecheck.check(store.root, args.since, store=store)
+        result = changecheck.check(store.root, since, store=store, was=was)
+        if then:
+            result["since"].pop("asked", None)
+            result["since"].update(moment=then["moment"], at=then["at"])
     except FlowReviewError as exc:
         report_summary({"ok": False, "error": exc.to_dict()})
         return 1
@@ -1956,7 +1969,9 @@ def _main(argv=None):
                                            "5 uncertain entry or source movement, 3 target failure, 1 refusal or error")
     replay.add_argument("--changed", action="store_true",
                         help="run what speaks for a change: the kept checks, rules and scenarios on what changed in Git, "
-                             "and the project's tests that reach it, noting which changed steps they executed; then the "
+                             "and the project's tests that reach it, noting which changed steps they executed; the tests "
+                             "again on the version before the change, in a copy, to see what the changed functions answer "
+                             "to the same inputs there (up to four runs of the tests in all, and one more of the files in which one fails); then the "
                              "quick check. Exit status: 0 it holds, 4 it does not, 5 that cannot be told")
     p.add_argument("--beside", action="store_true",
                    help="make the call twice: on the code as it is, and on the version before the change, laid out "
@@ -1965,7 +1980,7 @@ def _main(argv=None):
                    help="record a test of the project, run the way its tests are run. Given more than once with "
                         "--beside: the first that passes and comes to what changed")
     p.add_argument("--from", dest="moment", default=None, choices=["auto", "seen", "start", "asked"],
-                   help="--beside: a moment that was kept, in place of --since")
+                   help="--changed, --beside: a moment that was kept, in place of --since")
     p.add_argument("--steady", action="store_true",
                    help="start the usual random generators at the same place each time")
     p.add_argument("--stands-for", default=None, help=argparse.SUPPRESS)     # set by --beside: the root is a copy of this folder

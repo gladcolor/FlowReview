@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 
+from . import answers
 from .reportcheck import _files, _Known, _object, _place, _touched, names_in, paths_in, sentences
 
 _AGAIN = r"(?:ever |directly |manually |otherwise |simply |unnecessarily |further |try to |attempt to |want to |want you to )?"
@@ -335,6 +336,13 @@ class _Task:
         if not said:
             return
         keys = {f.get("key") for n, _, _ in places for f in self._changes_of(n)}
+        rows = [row for row in (self.result.get("answers") or {}).get("functions") or () if row["state"] == "differs" and (not places or row["key"] in keys)]
+        if rows:                                 # of a task that names nothing it is not known what else it asks for
+            row = next((row for row in rows if row.get("sure")), rows[0])
+            clear = places and not answers.unclear(part, row, self.result["answers"]["functions"])
+            self.say("wrong" if clear and row.get("sure") else "look", "asked-same", line, "the task says “%s”. Given the same, `%s` answers otherwise now: %s" % (
+                _quote(part), row["key"].partition("::")[2], answers.brief(row)), row)
+            return
         against = [f for f in self.result["findings"] if f["kind"] in BEHAVIOUR
                    and (not places or f.get("function") in keys)]
         if against:

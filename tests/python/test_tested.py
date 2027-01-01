@@ -6,6 +6,7 @@ import subprocess
 import sys
 import unittest
 import warnings
+from unittest import mock
 
 from helpers import CLI, REPO, ProjectCase
 from flowreview import changecheck, tested
@@ -41,6 +42,9 @@ class TestedCase(ChangeCase):
 
     def setUp(self):
         super().setUp()
+        quick = mock.patch.dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")      # what else is installed here takes a second each time
+        quick.start()
+        self.addCleanup(quick.stop)
         self.write(UNIT)
         self.commit("tests for unittest")
 

@@ -344,7 +344,7 @@ async function launchBeside(host, root, both, since) {
 /** The command that runs what speaks for a change: the kept items on it and the tests that reach it. */
 async function buildChanged(host, root, since) {
   const job = await buildCheck(host, root, null, '--changed');
-  if (since && since !== 'HEAD') job.argv.push('--since', since);
+  if (since && since.join(' ') !== '--since HEAD') job.argv.push(...since);
   job.command = typed(job.python, job.argv);
   return job;
 }
@@ -362,8 +362,11 @@ async function launchChanged(host, root, since, impact) {
       modal: true,
       detail:
         'A terminal opens and runs:\n\n' + job.command + '\n\n' +
-        'This EXECUTES your code with ' + job.python + ': ' + what + '. It reads and writes whatever they read and write. ' +
-        'It notes which tests pass and which of the changed steps they executed, and the page shows it when they are done.',
+        'This EXECUTES your code with ' + job.python + ': ' + what + '. ' +
+        'It notes which tests pass and which of the changed steps they executed, and the page shows it when they are done.\n\n' +
+        'The tests run up to four times, and the files in which one fails once more: on the code as it is, in this folder, and on the version before the change, in a copy in the temporary folder that is removed afterwards. ' +
+        'So the page can show what the changed functions answer to the same inputs, before and now. Files that are not in Git and that the tests read are copied for it.\n\n' +
+        'Tests can write files and use the network, each time they run.',
     },
     go
   );

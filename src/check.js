@@ -330,7 +330,7 @@ class CheckPanel {
           return this.load();
         case 'runTests':
           if (!this.data || this.until) return null;
-          return await require('./record').launchChanged(this.host, this.root, this.data.since.ref, this.data.impact);
+          return await require('./record').launchChanged(this.host, this.root, sinceArgs(this.since, this.data), this.data.impact);
         case 'meant':
           return await this.setMeant(String(msg.id), !!msg.on);
         case 'seen':

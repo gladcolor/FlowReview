@@ -768,19 +768,23 @@ def _changed(name, example, entry, call, change, words=None, task="", lang="en",
 
         def record(*args):
             done = subprocess.run([sys.executable, os.path.join(REPO, "python", "flowreview_record.py"), "--root", project, "--store", store] + list(args),
-                                  capture_output=True, cwd=project, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
-            if done.returncode:
+                                  capture_output=True, cwd=project, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"))
+            if done.returncode not in ((0, 4, 5) if "--changed" in args else (0,)):
                 raise SystemExit("recorder: %s" % (done.stdout + done.stderr).decode("utf-8", "replace")[-1500:])
         with open(os.path.join(project, ".gitignore"), "w", encoding="utf-8", newline="\n") as f:
             f.write("outputs/\n")
         git("init", "-q")
         git("add", "-A")
         git("commit", "-q", "-m", "The analysis as it was reviewed")
-        cli(project, "analyze", "--entry", entry, store=store)
-        record("--entry", entry, "--run-id", "r_before", "--label", "before the change", "--import", "--call-json", json.dumps(call))
-        change(edit)
-        cli(project, "analyze", "--entry", entry, store=store)
-        record("--like", "r_before", "--run-id", "r_after", "--label", "after the change")
+        if call is None:                         # no run is kept of it: the tests are run
+            change(edit)
+            record("--changed")
+        else:
+            cli(project, "analyze", "--entry", entry, store=store)
+            record("--entry", entry, "--run-id", "r_before", "--label", "before the change", "--import", "--call-json", json.dumps(call))
+            change(edit)
+            cli(project, "analyze", "--entry", entry, store=store)
+            record("--like", "r_before", "--run-id", "r_after", "--label", "after the change")
         if words:
             waiting = cli(project, "explain", "list", store=store)["functions"]
             mine = [{"id": s["id"], "text": words[s["code"]]} for f in waiting for s in f["steps"] if s["code"] in words]
@@ -816,6 +820,52 @@ def check_flow():
         "medians[column] = round(middle, digits)": "Keeps the middle value as the fill value of the column, rounded.",
         "effect = means['treated'] - means['control']": "Takes the mean of the control group from the mean of the treated group.",
     }, "Hold out every fifth sample instead of every third, and fill missing values from all rows, not only the training rows.\n", "zh", before)
+
+
+def check_answers():
+    """tools/check.html?data=answers: every test passes, and for what the tests give to them three functions
+    answer otherwise than before the change. The report says that the results stay the same."""
+    def before(project):
+        shutil.copyfile(os.path.join(REPO, "examples", "imputation-demo", "versions", "v1", "analysis", "impute.py"),
+                        os.path.join(project, "analysis", "impute.py"))
+        os.makedirs(os.path.join(project, "tests"))
+        with open(os.path.join(project, "tests", "test_analysis.py"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("""from analysis.impute import impute_missing
+from analysis.split import split_rows
+from analysis.stats import analyze, group_means
+
+ROWS = [{"group": "treated" if i % 2 else "control", "dose": None if i == 4 else float(i), "response": 20 + i * i * 0.137} for i in range(9)]
+
+
+def test_every_row_goes_somewhere():
+    train, test = split_rows(ROWS[:6])
+    assert len(train) + len(test) == 6
+
+
+def test_no_gap_is_left():
+    train, test, medians = impute_missing(ROWS[3:6], ROWS[6:8], ["dose"])
+    assert all(row["dose"] is not None for row in train + test)
+
+
+def test_the_effect_is_told():
+    assert set(analyze(ROWS[:6], ROWS[6:])) >= {"effect", "n_train", "n_test"}
+
+
+def test_group_means():
+    found = group_means(ROWS[:3], "response")
+    assert {group: round(value, 3) for group, value in found.items()} == {"control": 20.274, "treated": 20.137}
+""")
+
+    def change(edit):
+        edit("analysis/split.py", ("TEST_EVERY = 3", "TEST_EVERY = 4"), ("every third row", "every fourth row"))
+        edit("analysis/impute.py", ("column_median(train, column)", "column_median(train + test, column)"))
+        edit("analysis/stats.py", ('"effect": round(effect, 4)', '"effect": round(effect, 2)'),
+             ("    sums, counts = {}, {}\n    for row in rows:\n        group = row[\"group\"]\n        sums[group] = sums.get(group, 0.0) + row[column]\n        counts[group] = counts.get(group, 0) + 1\n"
+              "    return {group: sums[group] / counts[group] for group in sorted(sums)}\n",
+              "    found = {}\n    for row in rows:\n        found.setdefault(row[\"group\"], []).append(row[column])\n    return {group: sum(values) / len(values) for group, values in sorted(found.items())}\n"))
+        edit("analysis/io.py", ("writer.writerows(rows)", 'writer.writerows(sorted(rows, key=lambda row: row["id"]))'))
+    _changed("answers", "imputation-demo", "run_analysis.py::main", None, change, None, "Tidy the analysis.\n", "zh", before,
+             "I tidied the analysis: `group_means` is shorter and the split is easier to read.\n\nThe results stay the same. All tests pass.\n")
 
 
 def check_image():
@@ -869,6 +919,7 @@ if __name__ == "__main__":
     demo()
     check_change()
     check_flow()
+    check_answers()
     check_live()
     check_image()
     three()

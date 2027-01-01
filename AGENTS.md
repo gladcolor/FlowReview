@@ -64,7 +64,7 @@ what is done, what is verified, what is next). That is the whole handoff.
 ## Everyday commands (run from the repo root)
 
 ```bash
-python tools/run_tests.py            # all Python + JS tests (1010 + 273; about 20 minutes, the JS ones two of them: they type commands into every shell found)
+python tools/run_tests.py            # all Python + JS tests (1076 + 274; about 25 minutes, the JS ones two of them: they type commands into every shell found)
 python tools/run_tests.py python     # Python only; add a pattern: python "test_runs*.py"
 python tools/run_tests.py js         # JS only (uses VS Code's bundled Node)
 python tools/acceptance.py           # spec §8 end to end at the model level (38 checks)
@@ -81,7 +81,7 @@ python tools/second_model.py make <folder>   # a clean, checked copy for a secon
 
 # the quick check of what is not committed yet here (or --since REF); the page of it: tools/check.html?data=demo
 python python/flowreview_cli.py check-change --text
-# the same after running the project's tests that reach the change (EXECUTES the project; --tests all|none)
+# the same after running the project's tests that reach the change, on both versions (EXECUTES the project, up to four times; --tests all|none)
 python python/flowreview_record.py --root . --changed
 
 # one call on the code as it is and on the version before the change (EXECUTES the project; --test, --entry or --like name the call)
@@ -127,7 +127,9 @@ names and values). `asked.py` keeps the message a person sent their assistant an
 the folder stood then, for the hook. `chinese.py` has every sentence of these in Chinese: a new
 one goes in there too, and a test fails when it does not. `tested.py` and `testrun.py` run the
 project's tests when a person asks and note which changed steps they executed;
-the check reads that result as long as the code is the same. `beside.py` makes one call on the code as it
+the check reads that result as long as the code is the same. `answers.py` then gives the changed functions the inputs of
+those tests on both versions and tells which answer otherwise (`given.py` notes the calls in the process of the tests;
+`tools/check.html?data=answers`): a "different" that is not one costs more than a miss. `beside.py` makes one call on the code as it
 is and on the version before the change, laid out in the temporary folder, so that the page has two sides from the first change on. The page is
 `src/check.js` and `media/check.js`. `src/watch.js` makes the check by itself after a change that
 was not saved by the person in the editor, says the verdict in the status bar and opens the page beside; it

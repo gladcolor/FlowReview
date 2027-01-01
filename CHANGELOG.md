@@ -79,6 +79,15 @@ First version.
   change and what is kept on it, notes which of the changed steps they
   executed, and names the ones they did not. "Tests pass" in a report is held
   against the result.
+- **The same inputs, before and now.** The same button gives each changed function
+  the inputs of the tests on both versions, and the page shows for which of them it
+  answers otherwise, though every test passes. "The results stay the same" in a
+  report is held against it.
+- Two projects can have a test recorded at the same moment. Both used one
+  temporary folder, and the second emptied it under the first.
+- The version before a change is laid out in the temporary folder, and a Git
+  command of a test that runs there does not find a repository that folder
+  happens to lie in.
 - A matching ordinary run can finish the comparison while a named scenario
   still needs a replay. The plan now offers *Record it…* in that case.
   The listing checks successful scenario summaries against available run

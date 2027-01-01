@@ -285,6 +285,28 @@ class Keep(unittest.TestCase):
         ran = self.ran()["ran"]
         self.assertEqual((ran["unsteady"], ran["moved"], ran["alike"]), ([], [], True))
 
+    def test_another_project_recorded_meanwhile_does_not_take_its_temporary_files(self):
+        """Two windows, or two assistants: both put them into one folder, and each began by emptying it."""
+        other = os.path.join(self.root, "other")
+        self.start(**{"app/keep.py": "import os\n\n\ndef keep(folder):\n    with open(os.path.join(folder, 'v.txt'), 'w') as f:\n        f.write('1')\n    return 1\n",
+                      "other/app/__init__.py": "", "other/app/scale.py": SCALE, "other/tests/__init__.py": "", "other/tests/test_scale.py": TEST,
+                      "tests/test_keep.py": """
+import subprocess
+import sys
+import tempfile
+
+from app import keep
+
+
+def test_keep():
+    folder = tempfile.mkdtemp()
+    done = subprocess.run([sys.executable, %r, "--root", %r, "--test", "tests/test_scale.py::Scaling.test_total"], cwd=%r, capture_output=True)
+    assert done.returncode == 0, done.stderr
+    assert keep.keep(folder) == 1
+""" % (RECORDER, other, other)})
+        self.edit("app/keep.py", ("return 1", "return 0 + 1"))
+        self.record("--beside", "--test", "tests/test_keep.py::test_keep")
+
     def test_a_test_that_came_with_the_change_is_the_last_to_be_asked(self):
         """Whoever wrote the change wrote it to pass, and it calls the changed function itself."""
         self.start()

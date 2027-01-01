@@ -23,7 +23,7 @@ import os
 import re
 from collections import Counter
 
-from . import account, chinese, consts, dataflow, notebooks, outcome, problems, reportcheck, runs, taskcheck, tested, veil
+from . import account, answers, chinese, consts, dataflow, notebooks, outcome, problems, reportcheck, runs, taskcheck, tested, veil
 from . import steps as code
 from .analyzer import (BENIGN_DECORATORS, COMMON_METHOD_NAMES, DYNAMIC_EXTERNAL, ENV_CALLS, IO_METHOD_WRITE,
                        IO_WRITE)
@@ -56,7 +56,7 @@ MACHINE_PATH = re.compile(r"^[A-Za-z]:[\\/]\w|^/(home|Users)/\w|^\\\\\w")
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 LEVELS = ("wrong", "look", "unseen")
-ORDER = ("syntax", "shift", "import", "name", "attribute", "call", "unpack", "flow-unset", "run-fails", "tests-fail", "tests-failed-before", "kept-fails",
+ORDER = ("syntax", "shift", "import", "name", "attribute", "call", "unpack", "flow-unset", "run-fails", "tests-fail", "tests-failed-before", "kept-fails", "other-answer",
          "asked-not-to", "asked-missing", "asked-beyond", "asked-untouched", "asked-value", "asked-same", "asked-unread",
          "result-empty", "report-value", "report-claim", "report-path", "report-name", "report-tests", "report-same", "report-unsaid",
          "import-gone", "flow-input", "flow-back", "flow-key", "flow-gap", "flow-unread",
@@ -575,7 +575,7 @@ def _skips(unit):
 class _Check:
     def __init__(self, root, since, until, store, report=None, against=(), asked=None, was=None, flows=False):
         self.pictures, self.gave, self.pair = flows, {}, None
-        self.report, self.against, self.asked = report, against, asked
+        self.report, self.against, self.asked, self.was = report, against, asked, was
         self.root = os.path.abspath(root)
         self.before, self.after, self.files, self.sides = pair(self.root, since, until, was)
         self.files = [f for f in self.files if not _of_a_store(f["path"], self.root, store)]
@@ -1468,6 +1468,32 @@ class _Check:
             self.can_run[rel] = tested.executable(mod.source)
             self.ran.update((rel, line) for line in lines)
 
+    def answered(self):
+        """What the changed functions answer to the same inputs as before the change, where the last run of the
+        tests was of this code and held against the same version (``answers.py``). Another answer is no fault."""
+        kept = answers.read(self.tested, self.sides["since"]["commit"], self.was)
+        if kept is None or kept.get("other"):
+            return kept
+        edited = {f["path"] for f in self.files if is_test(f["path"])}
+        rows = [dict(row, state=answers.state(row), **({"left": answers.left(row)} if answers.left(row) else {})) for row in kept["functions"]]
+        differ = [row for row in rows if row["state"] == "differs"]
+        for row in differ:                       # asked for by a test nobody edited with the change, and what was there is another thing now
+            if set(row.get("direct") or ()) - edited:
+                row["sure"] = True
+        first = [row for row in differ if not row.get("through")] or differ
+        for row in first[:12]:
+            self.say("look", "other-answer", "%sgiven the same, it answers otherwise than before the change in %d of %d calls of the tests: %s" % (
+                "it reads `%s`, which is another value now; " % row["reads"] if row.get("reads") else "",
+                row["differs"], row["differs"] + row["same"], answers.brief(row)), row["file"], row["line"], row["key"])
+        more = [row["key"].partition("::")[2] for row in first[12:] + [row for row in differ if row not in first]]
+        if more:
+            self.say("look", "other-answer", "given the same, %s otherwise too: %s. %s" % (
+                "one more function answers" if len(more) == 1 else "%d more functions answer" % len(more), ", ".join(more[:6]) + (" and %d more" % (len(more) - 6) if len(more) > 6 else ""),
+                "It calls what is named above" if len(more) == 1 else "They call what is named above" if len(first) <= 12 else "There are more than are told one by one"))
+        order = {id(row): i for i, row in enumerate(first)}
+        rows.sort(key=lambda row: (order.get(id(row), len(order)), ("differs", "same").index(row["state"]) if row["state"] in ("differs", "same") else 2))
+        return dict({k: v for k, v in kept.items() if k != "base"}, functions=rows, compared=sum(row["state"] in ("differs", "same") for row in rows))
+
     def _waiting(self):
         """What nothing shows yet, as (key, unit or None, steps not run or None), and how much is shown.
 
@@ -1677,6 +1703,7 @@ class _Check:
         if self.pair:
             self.ran_with["beside"] = self._beside(*self.pair)
         self.tests_ran()
+        answered = self.answered()
         self.unseen()
         out = dict(self.sides, files=self.files, functions=self.functions, findings=self.findings, impact=impact)
         if self.pictures:
@@ -1689,6 +1716,8 @@ class _Check:
             out["tested"] = dict({k: v for k, v in self.tested["tests"].items() if k != "passing"}, own=self._came_along(), state=self.tested["state"], at=self.tested["at"], scope=self.tested["scope"],
                                  python=self.tested.get("python"), runner=self.tested.get("runner"),
                                  whole=not self.tested.get("broken") and not self.tested["tests"].get("missing"))
+        if answered:
+            out["answers"] = answered
         if self.asked is not None:
             self.findings.extend(taskcheck.check(self.asked, out, self.before, self.after, self.scan))
         if self.report is not None:
@@ -1741,7 +1770,7 @@ def finish(out):
     """Order, count and verdict, whatever the findings came from."""
     findings = out["findings"]
     findings.sort(key=lambda f: (LEVELS.index(f["level"]), ORDER.index(f["kind"]) if f["kind"] in ORDER else 99,
-                                      f["file"] or "", f["line"] or 0))
+                                      f["file"] or ("\uffff" if f["kind"] == "other-answer" else ""), f["line"] or 0))
     out["counts"] = {level: sum(f["level"] == level for f in findings) for level in LEVELS}
     out["verdict"] = verdict(out)
     out["lead"], out["summary"] = _lead(out), summary(out)
@@ -1856,6 +1885,21 @@ def _same_call(result):
     return " The same call gives something else than before the change: %s." % other if other else ""
 
 
+def _same_inputs(result):
+    """What the inputs of the tests came to on both sides."""
+    rows = (result.get("answers") or {}).get("functions") or ()
+    told = [row for row in rows if row["state"] in ("differs", "same")]
+    other = [row["key"].partition("::")[2] for row in told if row["state"] == "differs"]
+    if other:
+        return " Given the same, %d of %s otherwise than before the change: %s." % (
+            len(other), _n(len(told), "compared function answers", "compared functions %s" % ("answers" if len(other) == 1 else "answer")),
+            ", ".join(other[:4]) + (" and %d more" % (len(other) - 4) if len(other) > 4 else ""))
+    left = sum(row.get("left", 0) for row in told)
+    return " Given the same in %s of the tests, %s as before the change.%s" % (
+        _n(sum(row["same"] for row in told), "call"), _n(len(told), "changed function answers", "changed functions answer"),
+        " %d more could not be compared." % left if left else "") if told else ""
+
+
 def _by_hand_of(ran):
     """Tests that came with the change were written to pass: that is said where they are counted."""
     return "" if not ran.get("own") else " %d of the tests that passed %s written or edited with the change." % (
@@ -1882,13 +1926,13 @@ def _summary(result, lead=None):
         return "Every changed step was seen to run on this code%s%s.%s" % (
             " (%s passed)" % _n(ran["passed"], "test") if ran.get("state") == "current" and ran["passed"] else "",
             "" if lead else ", and nothing speaks against it",
-            (_by_hand_of(ran) if ran.get("state") == "current" else "") + _same_call(result)) + look
+            (_by_hand_of(ran) if ran.get("state") == "current" else "") + _same_call(result) + _same_inputs(result)) + look
     if not changed and not any(f["kind"] == "base-unread" for f in result["findings"]):
         return "Reading could not establish whether the program is the same." + look
     ran = result.get("tested") or {}
     if ran.get("state") == "current" and ran["passed"]:
         return "%s on this code, which does not show everything that changed (see “Not seen”). %s.%s%s" % (
-            _n(ran["passed"], "test passes", "tests pass"), what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result), look)
+            _n(ran["passed"], "test passes", "tests pass"), what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
     return "Nothing wrong was found by reading; whether it does what it should is not shown. %s.%s%s" % (what, _same_call(result), look)
 
 
@@ -2003,6 +2047,37 @@ LEFT = {"seen": "What you saw last is not in the history of what is checked out 
         "start": "What was there when watching began is not in the history of what is checked out now, so this is held against the last commit only: what is committed already is not told."}
 
 
+def _inputs(told, say, count, limit):
+    """The part of the text on what the same inputs came to, before and now."""
+    if told.get("other"):
+        return ["", say("The tests were run with another version set beside this one: run them again to see what the same inputs give")]
+    rows = told.get("functions") or ()
+    if told.get("why"):
+        return ["", "%s: %s" % (say("The same inputs, before and now"), told["why"])]
+    if not rows:
+        return []
+    lines = ["", say("%s (%d of %d functions compared)") % (say("The same inputs, before and now"), told["compared"], len(rows))]
+    for row in rows[:limit * 2]:
+        calls = lambda n: count(n, "%d call", "%d calls")
+        name = row["key"].partition("::")[2]
+        if row["state"] == "differs":
+            said = say("%s given the same, %d answered otherwise") % (calls(row["differs"] + row["same"]), row["differs"])
+        elif row["state"] == "same":
+            said = say("%s given the same, all answered as before") % calls(row["same"])
+        else:
+            said = say("no test calls it") if row["state"] == "none" else say("not compared: %s") % say(answers.WHY[row["state"]])
+        if row["state"] in ("differs", "same") and row.get("left"):
+            said += say("; %s not compared") % calls(row["left"])
+        lines.append("  %s: %s" % (name, said))
+    if len(rows) > limit * 2:
+        lines.append(say("  … and %d more lines like these") % (len(rows) - limit * 2))
+    if told.get("first"):
+        lines.append("  " + say("only the first %d changed functions were watched") % told["first"])
+    if told.get("cut"):
+        lines.append("  " + say("noting the calls took too long and was ended early: later calls are missing"))
+    return lines
+
+
 def text(result, limit=16, brief=False, lang="en"):
     """The result to read in a terminal; ``brief`` leaves out the lists of what changed. In
     Chinese (``lang="zh"``) a sentence that the table does not have stays English."""
@@ -2066,6 +2141,7 @@ def text(result, limit=16, brief=False, lang="en"):
         lines += rows[:limit * 2]
         if len(rows) > limit * 2:
             lines.append(say("  … and %d more lines like these") % (len(rows) - limit * 2))
+    lines += _inputs(result.get("answers") or {}, say, count, limit)
     impact = result.get("impact")
     if impact and (impact["entries"] or impact["tests"] or impact["kept"]):
         lines += ["", say("May be touched")]

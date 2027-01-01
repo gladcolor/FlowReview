@@ -49,7 +49,7 @@ def _record(store, root, book, entry, call, extra, cwd=None):
         cmd += ["--cwd", os.path.join(root, cwd)]
     store.write_json(path, call, as_given=True)
     try:
-        done = subprocess.run(cmd, cwd=root, env=dict(os.environ, PYTHONHASHSEED="0", PYTHONDONTWRITEBYTECODE="1"),
+        done = subprocess.run(cmd, cwd=root, env=dict(os.environ, PYTHONHASHSEED="0", PYTHONDONTWRITEBYTECODE="1", **(versions.apart(root) if "--stands-for" in extra else {})),
                               stderr=subprocess.PIPE)
     finally:
         os.unlink(path)

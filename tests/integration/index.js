@@ -1839,7 +1839,7 @@ async function run() {
       fs.writeFileSync(path.join(base, 'test_fit.py'), 'import unittest\n\nfrom fit import run\n\n\nclass Run(unittest.TestCase):\n    def test_run(self):\n        self.assertEqual(run([1, 3], []), 2)\n');
       await page.onMessage({ type: 'said', text: '' });
       assert.deepStrictEqual([page.data.verdict, page.data.impact.tests.length], ['unknown', 1], JSON.stringify(page.data.findings));
-      const job = await api.record.buildChanged(api.host, base, 'HEAD');
+      const job = await api.record.buildChanged(api.host, base, ['--since', 'HEAD']);
       assert.ok(job.command.includes('--changed'), job.command);
       if (STUB) cp.spawnSync(job.python, job.argv, { cwd: job.cwd, encoding: 'utf8' });
       else api.record.start(job, 'Flow Review: tests (test)');

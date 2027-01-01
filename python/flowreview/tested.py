@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from datetime import datetime, timezone
 
 from . import versions
@@ -105,15 +106,15 @@ def files_of(result, project, scope):
     return sorted(rel for rel in found if project.has_file(rel))
 
 
-def _tests(root, files, watch, python, apart=None):
-    """Run the test files once, in a program of their own."""
+def _tests(root, files, watch, python, apart=None, given=None):
+    """Run the test files once, in a program of their own. ``given``: the functions whose calls are noted (``given.py``)."""
     folder = tempfile.mkdtemp(prefix="flowreview-tests-")
     spec, answer = os.path.join(folder, "spec.json"), os.path.join(folder, "answer.json")
     try:
         with open(spec, "w", encoding="utf-8") as f:
-            json.dump({"root": root, "out": answer, "files": files, "watch": watch, "apart": apart}, f)
+            json.dump({"root": root, "out": answer, "files": files, "watch": watch, "apart": apart, "given": given}, f)
         code = subprocess.call([python or sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "testrun.py"), spec],
-                               cwd=root, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                               cwd=root, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **dict({"PYTHONHASHSEED": "0"} if given else {}, **versions.apart(root) if apart else {})))
         try:
             with open(answer, encoding="utf-8") as f:
                 return json.load(f)
@@ -126,7 +127,7 @@ def _tests(root, files, watch, python, apart=None):
         os.rmdir(folder)
 
 
-def _before(root, since, files, found, python, say):
+def _before(root, since, files, found, python, say, was=None):
     """Whether what fails now failed before the change: ``passed``, ``same`` (with the same words),
     ``other`` (it failed there too, in another way: files that are not in Git may be what it
     misses) or ``unknown``, for each failing test. The old version is laid out in the temporary folder."""
@@ -137,7 +138,7 @@ def _before(root, since, files, found, python, say):
                                             ("/" + rel).endswith("/" + name.partition("::")[0]) for name in failing)]
     folder = os.path.realpath(tempfile.mkdtemp(prefix="flowreview-before-"))
     try:
-        versions.lay_out(root, versions.commit_of(root, since), folder)
+        versions.lay_out(root, versions.commit_of(root, since), folder, was)
         files = [rel for rel in files if os.path.isfile(os.path.join(folder, rel.replace("/", os.sep)))]
         if not files:
             return known
@@ -157,11 +158,13 @@ def _before(root, since, files, found, python, say):
     return known
 
 
-def run(root, store, since="HEAD", scope="reach", python=None, say=print):
-    """Run what speaks for the change and keep the result. Returns it, or None without tests."""
-    from .changecheck import check
+def run(root, store, since="HEAD", scope="reach", python=None, say=print, was=None, both=True):
+    """Run what speaks for the change and keep the result. Returns it, or None without tests.
+    ``both``: also what the changed functions answer to the same inputs on the version before (``answers.py``)."""
+    from . import answers
+    from .changecheck import _Check, check, is_test
     from .project import Project
-    result = check(root, since, store=store)
+    result = check(root, since, store=store, was=was)
     recorder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "flowreview_record.py")
     for item in result["impact"]["kept"]:
         if item["state"] in ("stale", "not-run"):
@@ -177,10 +180,17 @@ def run(root, store, since="HEAD", scope="reach", python=None, say=print):
     cheap = sys.version_info >= (3, 12)
     watch = sorted(project.files()) if cheap else sorted(
         f["path"] for f in result["files"] if f["path"].endswith(".py") and f["status"] != "removed")
+    compared = watched = None
+    if both:
+        compared = _Check(root, since, None, None, was=was)
+        compared.compare()
+        watched = answers.twins(compared)
+    given = {"wanted": [twin["after"] for twin in watched], "tests": [rel for rel in project.files() if is_test(rel)]} if watched else None
     say("\nRunning %d test file%s in %s" % (len(files), "" if len(files) == 1 else "s", project.root))
-    found = _tests(project.root, files, watch, python)
+    began = time.time()
+    found = _tests(project.root, files, watch, python, given=given)
     if found["tests"]["failing"]:
-        found["tests"]["before"] = _before(project.root, since, files, found, python, say)
+        found["tests"]["before"] = _before(project.root, since, files, found, python, say, was)
     passing = {}                                 # name without its parameters -> how often it passed
     for name, came in found["tests"]["of"].items():
         name = name.partition("[")[0]
@@ -190,11 +200,19 @@ def run(root, store, since="HEAD", scope="reach", python=None, say=print):
     for name in ("of", "why"):
         found["tests"].pop(name)
     found.pop("foreign")
-    after = Project(root)
-    code = code_of(after)
-    moved = code != before and _stood(after) != stood    # a file that was only in the cloud is fetched when a test loads it
-    found.update(schema="flowreview.tested/1", at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                 scope=scope, files=files, watched=watch, code=before if moved else code, moved=moved)
-    store.ensure()
-    store.write_json(store.path("cache", FILE), found, compact=True)
+    noted = found.pop("given")
+
+    def keep():
+        after = Project(root)
+        code = code_of(after)
+        moved = code != before and _stood(after) != stood    # a file that was only in the cloud is fetched when a test loads it
+        found.update(schema="flowreview.tested/1", at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                     scope=scope, files=files, watched=watch, code=before if moved else code, moved=moved)
+        store.ensure()
+        store.write_json(store.path("cache", FILE), found, compact=True)
+    keep()                                       # what follows takes longer and may be stopped: this much is known
+    if given:
+        noted["began"] = began
+        found["answers"] = answers.run(compared, watched, noted, python, say, _tests, was)
+        keep()
     return found

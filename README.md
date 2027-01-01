@@ -151,9 +151,21 @@ python <extension>/python/flowreview_record.py --root . --changed
 ```
 
 It uses pytest where that Python has it, and unittest otherwise. `--tests all`
-runs every test, `--tests none` only what you keep. A step that ran is not yet a
-step that is right. What a test starts as a program of its own is not followed;
-the page says how many tests did that.
+runs every test, `--tests none` only what you keep. What a test starts as a
+program of its own is not followed; the page says how many tests did that.
+
+**The same inputs, before and now.** A step that ran is not yet a step that is
+right, and tests pass over a change they do not look at. But they hold inputs
+somebody thought of. So the same button gives each changed function those inputs
+twice, as it was and as it is, and the page sets the answers side by side:
+
+![Four tests pass, and three functions answer otherwise than before](docs/screenshots/preview-check-answers.png)
+
+Another answer is no fault by itself; most changes are meant to change
+something. It is *worth a look*, and it is held against what was said: a report
+that says "the results stay the same" does not hold when they do not. What could
+not be compared is listed with the reason. This runs the tests up to four times,
+the version before in a copy in the temporary folder.
 
 **After every turn of an assistant.** Run **Flow Review: Copy the Hook That
 Checks Every Change** and paste it where your assistant keeps its hooks

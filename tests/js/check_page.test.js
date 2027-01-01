@@ -77,6 +77,42 @@ test('the tests of the project: a button that asks for them, and what they said,
   assert.equal(button('Run its tests…'), undefined);
 });
 
+test('the same inputs, before and now: what answers otherwise, for which input, and what was not compared', () => {
+  const made = JSON.parse(fs.readFileSync(path.join(REPO, 'tools', 'preview-data', 'check-answers.json'), 'utf8'));
+  show({ data: made.result, said: made.report });
+  assert.deepEqual(all('.ov-sec').map((s) => s.getAttribute('id')).slice(0, 3), ['wrong', 'inputs', 'gave']);
+  const blocks = all('.ci-func');
+  assert.deepEqual(blocks.map((b) => b.getAttribute('data-key').split('::')[1]), ['impute_missing', 'analyze', 'split_rows']);
+  assert.match(blocks[1].textContent, /1 of 1 calls with the same input come to something else[\s\S]*effect-0\.137-0\.14test_the_effect_is_told/);
+  assert.match(blocks[2].textContent, /It reads TEST_EVERY, which is another value now\./);
+  const section = all('#inputs')[0].textContent;
+  assert.match(section, /4 of 5 could be compared/);
+  assert.match(section, /All as beforegroup_means \(2\)/);
+  assert.match(section, /No test calls itwrite_table/);
+  assert.ok(button('Show before and now'), 'from the finding to the values');
+  // a claim against it stands above all of it
+  assert.match(all('.ck-item.wrong')[0].textContent, /The results stay the same[\s\S]*impute_missing answers otherwise now/);
+  // more than three calls, something that is not there on one side, something changed in place
+  const row = Object.assign({}, made.result.answers.functions[0], { differs: 9, same: 2, through: ['a.py::inner'], reads: undefined, examples: [
+    { test: 'tests/test_a.py::T::test_b', given: [], more: 4, differences: [{ at: 'rows[0]', before: '–', now: '1', changed: true }] }] });
+  show({ data: Object.assign({}, made.result, { answers: { functions: [row, { key: 'a.py::gen', file: 'a.py', line: 1, state: 'generator' }], compared: 1, cut: true, first: 60 } }) });
+  const said = all('#inputs')[0].textContent;
+  for (const part of ['9 of 11 calls', 'It calls inner, which answers otherwise too', 'nothing', '(what it was given, afterwards)', 'and 4 more in this call', 'T.test_b', '8 more calls like these', 'It gives its results one by onegen', 'first 60', 'ended early']) assert.ok(said.includes(part), part);
+  // held against another version, or not to be had
+  show({ data: Object.assign({}, made.result, { answers: { other: true } }) });
+  assert.match(all('#inputs')[0].textContent, /another version was set beside this one/);
+  show({ data: Object.assign({}, made.result, { answers: { functions: [], why: 'the project is installed in place' } }) });
+  assert.match(all('#inputs')[0].textContent, /could not be given to the version before the change: the project is installed in place/);
+  const none = Object.assign({}, made.result);
+  delete none.answers;
+  show({ data: none });
+  assert.equal(all('#inputs').length, 0);
+  // in Chinese nothing of the section stays English
+  show({ data: made.result, settings: { language: 'zh' } });
+  assert.match(all('#inputs')[0].textContent, /同样的输入，改动前和现在[\s\S]*1 次输入相同的调用中，1 次结果不同[\s\S]*没有测试调用它/);
+  show();
+});
+
 test('a commit looked at by itself: the folder may hold something else, so no place of it is opened', () => {
   show({ data: Object.assign({}, demo.result, { until: { ref: 'abc', commit: 'abcdef0123456789' } }), compared: { since: 'one', until: 'two' } });
   assert.ok(text().includes('What this commit did: two') && text().includes('analysis/stats.py:27'));
@@ -258,6 +294,7 @@ test('the host: the tests are run only after a yes, in a terminal, and the page 
   assert.equal(await panel.onMessage({ type: 'runTests' }), null);
   assert.match(asked[0].detail, /EXECUTES your code[\s\S]*: 1 test file\./);
   assert.ok(asked[0].modal);
+  assert.match(asked[0].detail, /run up to four times[\s\S]*in a copy in the temporary folder[\s\S]*can write files and use the network/);
   const sent = [];
   vscode.window.showWarningMessage = async (message, options, go) => go;
   vscode.window.createTerminal = (o) => ({ show() {}, sendText: (line) => sent.push([o.cwd, line]) });

@@ -26,6 +26,20 @@ class Digests(unittest.TestCase):
             self.assertEqual(summarize(value)["digest"], summarize(value)["digest"])
             self.assertTrue(summarize(value)["digest"].startswith(recorder.DIGEST))
 
+    def test_an_array_of_objects_is_what_is_in_it_and_not_where_that_lies(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("no NumPy here")
+        words = lambda last: numpy.array(["".join(["a", str(n)]) for n in range(1000, 1003)] + [last, None, 2.5], dtype=object)
+        rows = lambda last: numpy.array([(1, "".join(["b", str(last)]))], dtype=[("n", "i4"), ("name", object)])
+        for make in (words, rows):
+            one, same, other = make("x"), make("x"), make("y")
+            self.assertEqual(summarize(one)["digest"], summarize(same)["digest"])
+            self.assertTrue(summarize(one)["digest"])
+            self.assertNotEqual(summarize(one)["digest"], summarize(other)["digest"])
+        self.assertIsNone(summarize(numpy.array([object()], dtype=object))["digest"])      # what is in it cannot be told
+
     def test_digests_of_another_format_are_not_set_against_each_other(self):
         new = summarize(["a", "b"])
         old = dict(new, digest="sha256:" + "0" * 32)       # as a record made before the format changed

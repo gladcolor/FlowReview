@@ -20,7 +20,7 @@ import os
 import re
 from collections import deque
 
-from . import outcome
+from . import answers, outcome
 from .project import BUILTIN_NAMES, STDLIB
 
 _CODE = re.compile(r"`([^`\n]+)`")
@@ -419,6 +419,19 @@ def _trust(told, result, known, say):
                 whole = ran.get("steady") and not _PARTLY.search(sentence) and not _of_a_part(sentence, known) and not _under(told, line, known)
                 say("wrong" if whole else "look", "report-same", line, "the report says that the behaviour stays the same: “%s”. The same call gives something else now: %s" % (
                     _short(sentence), other))
+                continue
+            rows = [row for row in (result.get("answers") or {}).get("functions") or () if row["state"] in ("differs", "same")]
+            part, named = _of_a_part(sentence, known), [row for row in rows if answers.names(sentence, row["key"])]
+            if part and named and all(row["state"] == "same" and not row.get("left") for row in named):
+                continue                         # said of these, and seen to be so
+            rows = [row for row in (named if part and named else rows) if row["state"] == "differs"]
+            if rows:
+                done.add("same")
+                row = next((row for row in rows if row.get("sure")), rows[0])
+                clear = bool(named) and not answers.unclear(sentence, row, (result.get("answers") or {}).get("functions") or ())
+                whole = row.get("sure") and not _PARTLY.search(sentence) and (clear if part else not _under(told, line, known))
+                say("wrong" if whole else "look", "report-same", line, "the report says that the behaviour stays the same: “%s”. Given the same, `%s` answers otherwise now: %s" % (
+                    _short(sentence), row["key"].partition("::")[2], answers.brief(row)))
                 continue
             against = [f for f in result["findings"] if f["kind"] in ("value", "condition", "guard", "effect", "random", "import-swapped", "hidden-error")]
             if against:

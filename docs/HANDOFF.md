@@ -1,6 +1,6 @@
 # Handoff — live status
 
-_Last updated: 2026-12-31 (session 2). Everything above "Where things stood
+_Last updated: 2027-01-01 (session 2). Everything above "Where things stood
 on 2026-12-12" is the state now; what follows it is older, kept because it explains why
 things are as they are, and dated where it matters._
 
@@ -37,12 +37,13 @@ the results, the parameters and each changed function step by step. See "After e
 | On the command line | `check-change`, `check-report` (reference: `docs/MODEL_AND_QUERY_SPEC.md` §5e) |
 | After every change | `src/watch.js`, setting `flowReview.afterChange`; the flow in `dataflow.py`, parameters and sentences in `account.py`, what runs showed in `outcome.py`, drawn by `media/checkflow.js` (preview `tools/check.html?data=flow`, `&pick=impute_missing:3`) |
 | Its tests, when asked | *Run its tests…* on the page, `flowreview_record.py --changed`: `python/flowreview/tested.py` (what to run, what became of it, `cache/tested.json` in the store) and `testrun.py` (the program that carries the tests out and notes the lines; one file, no import from the package) |
+| The same inputs, before and now | the same button: `python/flowreview/answers.py` and `given.py`; the page `tools/check.html?data=answers` |
 | One call on both versions | *Run it before and after…* on the page, `flowreview_record.py --beside`: `python/flowreview/beside.py`. So the first change anybody looks at has results to show |
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2026-12-31**, on the code as it is: Python 1010 tests (2 skipped), JS 273, acceptance 38 of 38, the package built and its content checked,
-real VS Code 1.151.1 48 of 48 checks. **One run before that had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
+**Verified on 2027-01-01**, on the code as it is: Python 1076 tests (2 skipped), JS 274, acceptance 38 of 38, the package built and its content checked,
+real VS Code 1.151.1 48 of 48 checks. The test files of "The same inputs, before and now" and of what runs the tests (`test_answers`, `test_review15`, `test_review16`, `test_tested`, `test_beside`) also pass on Python 3.9 and 3.12. **One run on 2026-12-31 had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
 Why the event did not come in that one window is not known, and the failure was not made to happen again: the repair is shown with a watcher that was made deaf, not with that window. `test_beside.py` (22) also passed under
@@ -237,6 +238,46 @@ After that (night of 2026-12-31): the speed on a large project, files that are o
 - **The page follows by itself**: it polls the one file (`fs.watchFile`), because
   the project or its store can lie outside the folders of the window.
 
+### The same inputs, before and now: what holds it together
+
+Built on 2027-01-01 (`python/flowreview/answers.py`, and `given.py` in the process of the tests; the design:
+`docs/superpowers/specs/2026-12-31-same-inputs-both-versions-design.md`; the page: `tools/check.html?data=answers`).
+
+- **A "different" that is not one costs more than a miss.** So every doubt ends in "not compared", with its reason, and
+  never in "the same" either. Look at `differences`: three levels, and `unknown` wins over `differs` wherever a part was not seen.
+- **Another answer is no fault.** It is `look`. It is `wrong` only against somebody's words (`report-same`, `asked-same`), and only where nothing had to be
+  worked out to see it (`sure`; `plain` in `answers.compare`, `_solid`): the very same input, one answer before and one now, each twice, in the test's own thread, both values seen, by a test nobody
+  edited with the change. This is the line of defence that counts: in 46 of the 177 projects of the second review a true report was called wrong, each time by another weakness of describing or pairing. New
+  weaknesses will turn up; they must end at "look".
+- **What each run makes up is no other input.** The first build paired calls only where the input was the same to the letter, and was
+  blind on any project that writes the time into its records: of this project's own functions hardly one could be compared. A second instrument
+  (the script of the first trial, kept for that) showed it, no test did. The time of the run and the names of temporary folders are
+  written as what they are (`given.Describe`); any id, a random UUID too, and a duration, is *seen to move* between two runs of the same code,
+  on both versions, and then replaced in the answer too (`answers._anew`). A mask for everything that looks like a UUID hid a fixed one that the change made another. A number that is no duration never gets this: two draws can
+  agree by chance and a third not.
+- **Nothing of the project is asked anything.** No `repr`, `==`, property or `__getattr__` of its classes runs while a value is described;
+  a class written in C has something "not seen". Types are told apart by what they are (`id`), never by `==` or a hash: a metaclass can have both. The same for
+  code: `def f(x): return 1` at line 1 of two files are equal to Python, and one of two modules was told as "never called" (`Given.of`). What is too long to be told has a digest; where another digest does not prove another value
+  (`soft`: the last digits of a sum, an attribute an object gained), it is `unknown`.
+- **The tests are today's on both sides.** A test file that does not load on the version before runs there as it was then, and the
+  other files still run (`--continue-on-collection-errors`: without it one such file made pytest run nothing at all).
+- **The tests run as they would without it.** No error of the noting reaches a test, what the noting needs is bound when it is loaded (a test may replace `json.dumps`, `weakref.ref` or a clock), and what a class has is
+  asked of `type` (`_of_class`, `_MRO`, `_OWN`), never of its metaclass. Compare types with `is`: a tuple of types and `in` asks `==`. What a test can notice all the same is in the reference.
+  `frame.f_locals.clear()` in a trace function (before 3.12) takes the function its variables away: it is done on 3.12 only.
+- **The version before is a copy in the temporary folder, and that folder can lie in a repository** (the owner's does). A Git command of a test would have found it and could have written into it. `versions.apart` sets
+  `GIT_CEILING_DIRECTORIES` for everything that runs there (`tested._tests`, `beside._record`). The copy has an empty `.git`, because code looks for that to find its own folder; files Git does not have come along when they are older than the
+  commit, or when the tests read them and did not write them.
+- **Calls are paired within one test, and that has a price.** What a process loads once and keeps falls to the test that comes first. Where a new test fails on the version before, the loading is another
+  test's there, and its calls are "no counterpart" (seen once: a function that folds accents, called for a list of countries). To pair across tests would compare what two tests had set up differently. Left so.
+- **A value that is too big is "not compared"**, and how big is a matter of `FEED`. At 200,000 parts an object that held 3 MB of records as a list, by id and by word was not seen to its end, and 23 of 35
+  calls of its search could not be compared. 600,000 take under a second; `SECONDS` is the limit for all of it, and one function may use `SHARE` of that. Without the share this search took all 90 seconds, and a function with a true difference was called
+  the same, from 9 of its 194 calls. The slower a function, the fewer calls one test may have noted, so that many tests come in. **The other runs note the calls the first one noted** (`only`): while each of them stopped
+  where its time was over, they had noted other tests, and a search that could be compared 28 times had no counterpart at all. What nothing is said of stands beside "the same" on the page (`left`). An id or a duration deep in such a value is only a part of its digest and is not recognised: "no counterpart".
+- **What a function reads from outside is no input here**: a folder, a repository, a clock. Two calls with the same input can stand before and after the test changed the folder. So which call stands beside which matters
+  (`compare`: the place among the calls that are alike; one more or one less of them, and another answer is "not compared"). Found by reading a difference that was told of this project's own `versions.git`.
+- **The price** is that the tests run two to four times. It runs only when pressed.
+- **Two runs at once must not share a folder.** The recorder gives the temporary files of a test fixed names, for both sides to have the same; the folder is the project's own (`recorder._test_files`). Two recordings of one project at the same moment still share it.
+
 ### The task: what holds it together
 
 - **Names and plain wordings, nothing else** (`taskcheck.py`). It never says that
@@ -341,26 +382,24 @@ After the repair of the speed (night of 2026-12-31) the same 301 commits were ch
 One read of Git out of some ten thousand failed for no reason that could be found (8,665 more, twelve at a time, went through). What must be readable is asked for once more
 now, and the error has Git's own words in it (`versions._required`).
 
+**The same inputs, before and now** (2027-01-01). *Real commits*: 24 of two private projects, run in clones, with at most 12 test files each. 145 changed functions with a version before them; 34 were called by none of these
+tests. Of the 111 others 53 answer as before, 20 answer otherwise, 38 could not be compared (20 cannot be seen to their end, 14 were never given the same before, 3 are generators, 1 gives something else each time). All 20 were
+read: true changes. The trial that came before the design had 21 in these commits: 14 are told, 5 are "cannot be compared" (they are given an open database, or only a duration differs), **2 are not told** (one is called
+with more than is noted, one is loaded in another test on the version before). In the middle a commit takes one minute, at the slow end six (three at a time). On 8 commits of this project most functions have nothing to be held against,
+because the tests written with them do not load before them.
+*Planted faults*: 60 single changes (a comparison, a constant, a default) in tested functions of this project. The tests notice 29. 33 are told here, 8 of them where every test passes. Of the 28 that a second instrument, written before
+this part, saw as another answer, all 28 are told. Of the 29 the tests notice 4 are not told: two show only in a program the tests start, one function gives its results one by one, and in one the input is too large to recognise its durations.
+*Small projects*: 93 and then 177 by a second model, to break it; what came of them is in `test_review15.py` and `test_review16.py`.
+*Not met*: the design wanted the second change of the practice project told. No test there reaches it.
+
 ### Next, in order
 
 1. **The owner tries it**, on a change of their own: install the package
    (`code --install-extension dist/flow-review-0.1.0.vsix --force`), open a
    project that is in Git, and let an assistant change something. The page should open by itself. What they
    say outranks this list.
-   **Being built since 2027-01-01, with the owner's yes** (the design:
-   `docs/superpowers/specs/2026-12-31-same-inputs-both-versions-design.md`): what the project's tests already give to a changed
-   function is given to both versions of it, and the page shows for which inputs the two differ. Why this and not
-   another gap: of 300 real commits 291 were "cannot tell", 287 of these because nothing was seen to run. 59 % of the
-   963 changed functions that have a version before are called by name in a test (an upper bound: names, not
-   resolved calls); made-up inputs would be safe and simple for about 10 %. A throw-away trial, run on copies: six commits of
-   this repository and the twelve newest of each of two private ones in which a test names a changed function (the third has no Python tests, so this
-   gives it nothing). 256 changed functions, 203 called by the tests tried (12 test files at most), 165 with an input
-   both versions got, 27 with another answer. All 27 were read: 22 are true changes, 5 are false. Each false one has a
-   rule: an object compared only to a depth, a value the trial had blanked, and an open database
-   are "not comparable", never "different"; a duration that two runs happened to give alike needs a third run;
-   a parameter the old version does not have makes it another input. Also to be solved: tests written with the change may not load on
-   the old version (then the tests as they were are run there), and objects that gained an attribute are still the same input. It takes
-   three runs of the tests: two minutes in the middle, seven and a half at the slow end (three commits at a time). Tests can use the network; the trial refused it.
+   What the project's tests give to a changed function is given to both versions of it since 2027-01-01, with the owner's yes ("The same inputs, before and now" above; why this and not another gap is in the
+   design, `docs/superpowers/specs/2026-12-31-same-inputs-both-versions-design.md`). Nobody but its makers has pressed the button yet.
 2. **Following the programs that tests start.** The lines a test executes are noted in its
    own process only (many of this project's own tests start its command line). The
    check says so now and does not follow them. A

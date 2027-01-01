@@ -84,7 +84,10 @@
       h('p', { class: 'ck-text' }, name ? [h('b', { text: name }), ' '] : null, words(told(f))),
       f.before !== undefined || f.after !== undefined ? code(f.before, f.after) : null,
       !Array.isArray(place) || place.length ? h('p', { class: 'ck-place' }, place) : null,
-      h('p', { class: 'ck-say' }, hasFlow(f) ? h('button', { class: 'link', type: 'button', text: t('Show it in the flow'), onclick: () => showIn(f) }) : null, answers(f)));
+      h('p', { class: 'ck-say' }, f.kind === 'other-answer' && f.function ? h('button', { class: 'link', type: 'button', text: t('Show before and now'), onclick: () => {
+        const el = Array.from(document.querySelectorAll('.ci-func')).find((x) => x.getAttribute('data-key') === f.function);
+        if (el) el.scrollIntoView({ block: 'center' });
+      } }) : null, hasFlow(f) ? h('button', { class: 'link', type: 'button', text: t('Show it in the flow'), onclick: () => showIn(f) }) : null, answers(f)));
   }
 
   const hasFlow = (f) => !!(state.data.flows && f.function && state.data.flows.some((x) => x.key === f.function));
@@ -108,6 +111,57 @@
     const flow = state.data.flows.find((x) => x.key === f.function);
     const input = f.name && flow.inputs.find((i) => i.name === f.name);
     reveal(flow.key, f.row !== undefined && f.row !== null ? { step: f.row } : input ? { from: input.id, name: input.name } : null);
+  }
+
+  // -- the same inputs, before and now --------------------------------------------------
+
+  const UNKNOWN = {
+    none: 'No test calls it', missed: 'It is called only where calls are not noted (outside of any test, or after the last one that is)', generator: 'It gives its results one by one', unknown: 'What it is given or gives back cannot be seen to its end',
+    unsteady: 'It gives something else each time it is run', alone: 'The version before was never given the same',
+  };
+
+  /** What the changed functions answer to what the tests give them, on both versions. */
+  function inputs(d) {
+    const told = d.answers;
+    if (!told) return null;
+    const title = t('The same inputs, before and now');
+    const press = runnable(d) ? h('div', { class: 'ov-actions' }, h('button', { class: 'btn', type: 'button', text: t('Run its tests…'), onclick: () => post({ type: 'runTests' }) })) : null;
+    if (told.other) return section('inputs', title, t('When the tests were run, another version was set beside this one. Run them again to see what the same inputs give here.'), press);
+    if (told.why) return section('inputs', title, null, h('p', { class: 'ov-hint' }, t('The inputs of the tests could not be given to the version before the change:') + ' ' + told.why));
+    if (!told.functions.length) return null;
+    const names = (rows, count) => rows.map((r, i) => [i ? ', ' : '', h('code', { text: nameOf(r.key) || r.key, title: r.key }), count ? ' (' + (r.left ? t('{n} of {m} calls', { n: r.same, m: r.same + r.left }) : r.same) + ')' : '']);
+    const line = (label, rows, count) => rows.length ? h('p', { class: 'cf-files' }, h('span', { class: 'cf-label', text: label }), names(rows, count)) : null;
+    const of = (state) => told.functions.filter((r) => r.state === state);
+    return section('inputs', title, t('What the tests give to the changed functions was given to both versions: {n} of {m} could be compared. Another answer is no fault by itself. Whether it is meant is yours to say.', { n: told.compared, m: told.functions.length }), [
+      h('div', null, more('inputs', of('differs'), 6, answered)),
+      line(t('All as before'), of('same').filter((r) => !r.left), true),
+      line(t('As before, where it could be compared'), of('same').filter((r) => r.left), true),
+      Object.keys(UNKNOWN).map((state) => line(t(UNKNOWN[state]), of(state))),
+      told.first ? h('p', { class: 'ov-hint', text: t('Only the first {n} changed functions were watched.', { n: told.first }) }) : null,
+      told.cut ? h('p', { class: 'ov-hint', text: t('Noting the calls took too long and was ended early: later calls are missing.') }) : null,
+    ]);
+  }
+
+  /** One function that answers otherwise: for which inputs, what it was, what it is. */
+  function answered(r) {
+    const value = (text) => (text === '–' ? h('span', { class: 'cf-none', text }) : h('code', { text }));
+    const rest = r.differs - r.examples.length;
+    return h('div', { class: 'ci-func', 'data-key': r.key },
+      h('p', { class: 'ci-head' }, h('b', { text: nameOf(r.key) || r.key }), ' ',
+        h('span', { text: t('{n} of {m} calls with the same input come to something else', { n: r.differs, m: r.differs + r.same }) }), ' ',
+        r.left ? h('span', { class: 'muted', text: t('{n} more could not be compared.', { n: r.left }) + ' ' }) : null,
+        r.reads ? h('span', { class: 'muted', text: t('It reads {name}, which is another value now.', { name: r.reads }) + ' ' }) : null,
+        r.through ? h('span', { class: 'muted', text: t('It calls {names}, which answers otherwise too.', { names: r.through.map((k) => nameOf(k)).join(', ') }) + ' ' }) : null,
+        where(r.file, r.line)),
+      h('div', { class: 'cf-scroll' }, h('table', { class: 'cf-table ci-table' },
+        h('thead', null, h('tr', null, h('th', { text: t('given') }), h('th', { text: t('what') }), h('th', { text: t('before') }), h('th', { text: t('now') }), h('th', { text: t('by the test') }))),
+        h('tbody', null, r.examples.map((e) => e.differences.map((x, i) => h('tr', { class: 'other' },
+          i ? null : h('th', { scope: 'rowgroup', rowspan: String(e.differences.length), class: 'ci-given' }, e.given.length ? e.given.map(([name, text]) => h('code', { text: name + ' = ' + text })) : h('span', { class: 'muted', text: t('nothing') })),
+          h('td', null, x.at ? h('code', { text: x.at }) : t('the result'), x.changed ? h('span', { class: 'muted', text: ' ' + t('(what it was given, afterwards)') }) : null,
+            e.more && i === e.differences.length - 1 ? h('div', { class: 'muted', text: t('and {n} more in this call', { n: e.more }) }) : null),
+          h('td', null, value(x.before)), h('td', { class: 'ci-now' }, value(x.now)),
+          i ? null : h('td', { rowspan: String(e.differences.length), class: 'muted', title: e.test, text: e.test.split('::').slice(1).join('.') }))))))),
+      rest > 0 ? h('p', { class: 'ov-hint', text: t(rest === 1 ? 'One more call like these.' : '{n} more calls like these.', { n: rest }) }) : null);
   }
 
   // -- what it really gave --------------------------------------------------------------
@@ -267,6 +321,7 @@
     const count = (level) => d.findings.filter((f) => f.level === level && !meant(f)).length;
     return h('nav', { class: 'ck-nav', 'aria-label': t('On this page') },
       count('wrong') ? has('wrong', t('Wrong'), count('wrong')) : null,
+      d.answers ? has('inputs', t('Same inputs'), ((d.answers || {}).functions || []).filter((r) => r.state === 'differs').length) : null,
       d.ran ? has('gave', t('Result')) : null, d.flows.some((f) => f.parameters.length) ? has('steers', t('Parameters'), d.flows.reduce((n, f) => n + f.parameters.filter((p) => p.change).length, 0)) : null,
       has('flows', t('Steps'), d.flows.length),
       count('look') ? has('look', t('Look at'), count('look')) : null, count('unseen') ? has('unseen', t('Not seen'), count('unseen')) : null);
@@ -434,7 +489,7 @@
             t('run it by itself after every change')) : null,
           live() && repairable(d) ? h('button', { class: 'btn' + (d.verdict === 'fails' ? ' primary' : ''), type: 'button', title: t('Starts your assistant in a terminal with every finding that is open, after asking.'), text: t('Have it repaired…'), onclick: () => post({ type: 'repair' }) }) : null,
           live() && d.stands && d.files.length ? h('button', { class: 'btn' + (d.verdict === 'fails' ? '' : ' primary'), type: 'button', title: t('From now on only what changes later is shown here. Nothing is committed or accepted by it.'), text: t('I have seen this'), onclick: () => post({ type: 'seen', stands: d.stands }) }) : null,
-          runnable(d) ? h('button', { class: 'btn', type: 'button', title: t('Runs the project\'s code in a terminal, after asking: the tests that reach the change, and which of the changed steps they execute'), text: t('Run its tests…'), onclick: () => post({ type: 'runTests' }) }) : null,
+          runnable(d) ? h('button', { class: 'btn', type: 'button', title: t('Runs the project\'s code in a terminal, after asking: the tests that reach the change, which of the changed steps they execute, and what the changed functions answer to the same inputs before the change and now'), text: t('Run its tests…'), onclick: () => post({ type: 'runTests' }) }) : null,
           d.findings.length ? h('button', { class: 'btn quiet', type: 'button', title: t('The findings as text, for the assistant that made the change'), text: t('Copy for the assistant'), onclick: () => post({ type: 'copy' }) }) : null,
           busy),
         papers()));
@@ -442,7 +497,7 @@
       for (const [level, title, hint] of LEVELS) {
         const items = d.findings.filter((f) => f.level === level && !meant(f));
         if (items.length) add(wrap, section(level, t(title) + ' (' + items.length + ')', t(hint), h('ul', { class: 'ck-list' }, more(level, items, 12, finding))));
-        if (level === 'wrong') add(wrap, [results(d), parameters(d), flows(d)]);
+        if (level === 'wrong') add(wrap, [inputs(d), results(d), parameters(d), flows(d)]);
       }
       const settled = d.findings.filter(meant);
       if (settled.length) add(wrap, section('meant', t('You said these are meant') + ' (' + settled.length + ')', null, h('ul', { class: 'ck-list' }, more('meant', settled, 3, finding))));
