@@ -347,6 +347,20 @@ now, and the error has Git's own words in it (`versions._required`).
    (`code --install-extension dist/flow-review-0.1.0.vsix --force`), open a
    project that is in Git, and let an assistant change something. The page should open by itself. What they
    say outranks this list.
+   **Being built since 2027-01-01, with the owner's yes** (the design:
+   `docs/superpowers/specs/2026-12-31-same-inputs-both-versions-design.md`): what the project's tests already give to a changed
+   function is given to both versions of it, and the page shows for which inputs the two differ. Why this and not
+   another gap: of 300 real commits 291 were "cannot tell", 287 of these because nothing was seen to run. 59 % of the
+   963 changed functions that have a version before are called by name in a test (an upper bound: names, not
+   resolved calls); made-up inputs would be safe and simple for about 10 %. A throw-away trial, run on copies: six commits of
+   this repository and the twelve newest of each of two private ones in which a test names a changed function (the third has no Python tests, so this
+   gives it nothing). 256 changed functions, 203 called by the tests tried (12 test files at most), 165 with an input
+   both versions got, 27 with another answer. All 27 were read: 22 are true changes, 5 are false. Each false one has a
+   rule: an object compared only to a depth, a value the trial had blanked, and an open database
+   are "not comparable", never "different"; a duration that two runs happened to give alike needs a third run;
+   a parameter the old version does not have makes it another input. Also to be solved: tests written with the change may not load on
+   the old version (then the tests as they were are run there), and objects that gained an attribute are still the same input. It takes
+   three runs of the tests: two minutes in the middle, seven and a half at the slow end (three commits at a time). Tests can use the network; the trial refused it.
 2. **Following the programs that tests start.** The lines a test executes are noted in its
    own process only (many of this project's own tests start its command line). The
    check says so now and does not follow them. A

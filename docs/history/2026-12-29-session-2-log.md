@@ -712,3 +712,25 @@ It was pushed (`a8c8c58`) and installed. I had told the owner that one thing was
 It showed two things. **What was pasted for the second change was still there at the third** and was held against it. A task or a report is forgotten now when the change on the page is gone and no file of it is in the new one. **And the guide named Chinese buttons, while the owner's VS Code is in English**, so the page would have been too. The practice project asks for Chinese itself now, and the guide says what each of the three English dialogs wants.
 
 **Now**: JS 273, real VS Code 48 of 48; no Python changed since the 1010. **What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".
+
+## 2026-12-31, last thing: what to build next, measured before it is proposed
+
+The goal was put to me again (by the hook; no word of the owner). I had offered two ways on: the owner's own trial, or the vision, for which I would show a proposal first. The proposal needs no yes, so I worked on it. No code of the product was changed.
+
+**I had meant to propose made-up inputs**: take the numbers out of the conditions and call both versions of a changed function with them. The count spoke against it. Of 300 real commits 291 are "cannot tell", 287 of them because nothing was seen to run. Only about 10 % of the changed functions are plain enough, and free of effects, to be called with made-up values. But 59 % are called by name in a test that is already there.
+
+**So the proposal is**: run the tests that reach the change on both versions, note what each changed function was given and gave, and show for which inputs the answer is another one. The tests can pass and this can still speak: that is the gap between "executed" and "judged".
+
+**Tried with a throw-away script** on the eight latest commits of this repository that have a version before them. Two could not be tried, since the tests written with the change do not load on the old version. In the other six: 115 changed functions, 94 called, 78 with an input both versions got, 72 the same throughout, 6 different. I read all six. Four are true changes, in tests that pass. Two are false and come from the script: it compared objects only to a depth.
+
+**Then on projects that are not this one.** I had told the owner that this was not known, and it needed no decision of theirs: they said that the projects of the folder can be tested. One of the three has no Python tests, so the proposal gives it nothing. Of the two others the twelve newest commits in which a test names a changed function were laid out in the scratch folder and run there.
+
+**What kept it safe.** The environment was emptied (no keys), the home and storage folders were put inside the copy, and a guard refused the network, other programs, and every write or delete outside the copy. The guard was tried first on a test that does all of this on purpose, and that showed a hole: SQLite could write outside, by a mistake in one of my patterns. It was closed before anything of the owner's ran. The originals are as they were.
+
+**What came of it**, this repository included: 30 commits, 256 changed functions, 203 called, 165 comparable, 27 with another answer. I read all 27: 22 true, 5 false. The false ones: an object compared only to a depth, a commit hash my script had blanked, an open database whose content is not looked at, a duration, and a parameter that is new. In both private projects every difference lay in a test that passes.
+
+**The design is written as a draft**, so that one yes of the owner is enough: `docs/superpowers/specs/2026-12-31-same-inputs-both-versions-design.md`. Writing it, I thought of three changes the trial would miss, and tried them on a project of ten lines. All three are missed: a changed default is taken for another input, a function that reads a changed value of its module is not looked at, and a function that changes the list it is given was called "the same". They are the first tests of the design.
+
+**What I did not do**: build it. The hook repeats the goal; it does not choose between the ways I put to the owner. It waits for their yes.
+
+**What the owner decided** (2027-01-01, asked with two questions): "做这个功能 (Recommended)"; the documents: "提交并推送 (Recommended)".
