@@ -704,3 +704,11 @@ On the way I saw that the command line and the hook of an assistant did not look
 I looked at 6,226 sentences of real commit messages for the wider wording: one more is recognised than before.
 
 **Now**: Python 1010 (2 skipped), JS 272, acceptance 38 of 38, real VS Code 48 of 48. **What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".
+
+## 2026-12-31, later still: the practice walked through in a real window
+
+It was pushed (`a8c8c58`) and installed. I had told the owner that one thing was not tried: the double click, the page that opens by itself, the buttons. So I tried it, in a VS Code of its own with the installed version and a copy of the practice project. The page comes 2 to 4 seconds after the double click, both versions have run 5 seconds after the yes, and the three verdicts are right.
+
+It showed two things. **What was pasted for the second change was still there at the third** and was held against it. A task or a report is forgotten now when the change on the page is gone and no file of it is in the new one. **And the guide named Chinese buttons, while the owner's VS Code is in English**, so the page would have been too. The practice project asks for Chinese itself now, and the guide says what each of the three English dialogs wants.
+
+**Now**: JS 273, real VS Code 48 of 48; no Python changed since the 1010. **What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".

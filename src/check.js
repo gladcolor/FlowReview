@@ -150,6 +150,12 @@ class CheckPanel {
       if (this.said.trim()) papers.said = this.said;
       const out = await this.host.cli(this.root, args, Object.keys(papers).length ? papers : undefined);
       if (this.again || this.gone) return;
+      if (Object.keys(papers).length && this.elsewhere(out)) {
+        this.asked = this.said = '';
+        this.against = [];
+        this.again = true; // once more, without them
+        return;
+      }
       this.show(out);
     } catch (err) {
       if (this.again || this.gone) return;
@@ -159,6 +165,13 @@ class CheckPanel {
       this.post({ type: 'error', message: err.message, code: err.code, settings: { language: this.host.language(), root: this.root } });
       if (err.code !== 'git-missing' && err.code !== 'commit-missing') this.host.showError(err, 'Could not check the change');
     }
+  }
+
+  /** Whether this is another change than the one on the page: that one was undone, committed or seen, and no file of
+   *  it is in this one. A task or a report that was pasted for it says nothing of what is there now. */
+  elsewhere(out) {
+    const had = this.data && !this.until ? this.data.files.map((f) => f.path) : [];
+    return had.length > 0 && this.data.since.commit === out.since.commit && !out.files.some((f) => had.includes(f.path) || had.includes(f.from));
   }
 
   /** Put a check on the page, with what the person said about its findings before. */

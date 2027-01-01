@@ -307,6 +307,25 @@ test('the host: numbers are looked up only where the person said, and forgotten 
   assert.deepEqual([panel.against, calls.at(-1)[1], calls.at(-1)[0].includes('--against')], [[], undefined, false]);
 });
 
+test('the host: what was pasted for a change is forgotten with it, and not held against the next one', async (t) => {
+  const { panel, write } = await host(t);
+  const was = 'def run(rows):\n    return sum(rows) / 2\n';
+  await panel.onMessage({ type: 'said', text: 'No functional changes.' });
+  assert.equal(panel.said, 'No functional changes.', 'pasted before anything changed: it waits for the change');
+  write('fit.py', 'def run(rows):\n    return sum(rows) / 3\n');
+  await panel.load();
+  assert.ok(panel.data.findings.some((f) => f.kind === 'report-same'), JSON.stringify(panel.data.findings));
+  write('fit.py', 'def run(rows):\n    return sum(rows) / 4\n');
+  await panel.onMessage({ type: 'asked', text: 'Divide by four.' });
+  assert.deepEqual([panel.said, panel.asked], ['No functional changes.', 'Divide by four.'], 'the same change goes on');
+  write('fit.py', was);
+  write('other.py', 'def other(x):\n    return x\n');
+  await panel.load();
+  assert.deepEqual([panel.said, panel.asked, panel.data.files.map((f) => f.path)], ['', '', ['other.py']]);
+  assert.ok(!panel.data.findings.some((f) => /^(report|asked)-/.test(f.kind)), JSON.stringify(panel.data.findings));
+  panel.panel.dispose();
+});
+
 test('the host: a notebook that calls what changed is told of, and its cell is opened as a cell', async (t) => {
   const { panel, write } = await host(t);
   const cell = (source) => ({ cell_type: 'code', source, metadata: {}, outputs: [] });

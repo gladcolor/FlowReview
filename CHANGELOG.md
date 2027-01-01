@@ -24,6 +24,7 @@ First version.
 - A file that was deleted or renamed and is still imported somewhere is told with the line.
 - When a report says that the results stay the same and the same call gives something else now, the check says that it does not hold, with both values. A result that changed is named in the first lines.
 - The command line and the hook judge by the kept runs as the page does.
+- A task or a report pasted for one change is forgotten with it, and not held against the next one.
 - A notebook that still calls a function the old way, or imports one that is gone, is told with its cell, and a press opens that cell.
 - Large projects are checked three to four times as fast as before, and the status bar says when a check is going on.
 - Python files that OneDrive (or the like) keeps only in the cloud are not fetched by a check or by the overview; it says which were not read.
