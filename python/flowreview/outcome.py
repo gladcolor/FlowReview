@@ -419,6 +419,42 @@ def short(value):
     return "%s, mean %.6g" % (value["text"], stats["mean"]) if stats and "mean" in stats else value["text"]
 
 
+def steady(before, after, same=lambda path, state: False):
+    """Whether another result of the same call can only come from the change: the code gave the same when it
+    was run twice (``beside.py`` tries that), and the files both runs read were the same. ``same``: whether a file
+    that the later run read is, for all its other bytes, the one of the version before (Git can lay it out with other line ends)."""
+    if not before or not after or "unsteady" not in before[0] or before[0].get("status") != "ok" or after[0].get("status") != "ok":
+        return False
+    one, two = _inputs(before[0]), _inputs(after[0])
+    state = (after[0].get("files") or {}).get("state") or {}
+    moving = before[0]["unsteady"] or []
+    return not (moving if a_test(after[0]) else (after[0].get("entry") or {}).get("key") in moving) and all(
+        one[p] == two[p] or same(p, state[p]) for p in set(one) & set(two))
+
+
+def otherwise(ran):
+    """What the same call gives now and gave before, in a line: ``5.42 → 4.05``; "" where that is the same, not
+    known, something else each time, or a difference no deeper than rounding."""
+    if not ran or ran.get("alike") or ran.get("entry") in (ran.get("unsteady") or ()):
+        return ""
+    out = []
+    for row in ran.get("result") or ():
+        if not row.get("differs") or not row.get("before") or not row.get("after"):
+            continue
+        sides = [short(row[side]) for side in ("before", "after")]
+        try:
+            one, two = map(float, sides)
+            if math.isclose(one, two, rel_tol=1e-6):
+                continue
+            brief = ["%.6g" % one, "%.6g" % two]
+            sides = brief if brief[0] != brief[1] else sides
+        except ValueError:
+            pass
+        name = "`%s` " % row["name"] if row["name"] else ""
+        out.append("%s%s → %s" % ((name,) + tuple(" ".join(s.split()) if len(s) <= 60 else " ".join(s.split())[:59] + "…" for s in sides)))
+    return ", ".join(out[:3]) + (" and %d more" % (len(out) - 3) if len(out) > 3 else "")
+
+
 def _nothing(value):
     return value is None or value in ("", [], {}, ()) or type(value) is float and not math.isfinite(value)
 

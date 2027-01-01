@@ -20,6 +20,7 @@ import os
 import re
 from collections import deque
 
+from . import outcome
 from .project import BUILTIN_NAMES, STDLIB
 
 _CODE = re.compile(r"`([^`\n]+)`")
@@ -42,7 +43,12 @@ _TESTS = re.compile(r"\b(?:all|every|the|\d+)(?:\s+\w+){0,3}\s+tests?\b[^.\n]{0,
                     r"|\btests?\s+(?:all\s+)?(?:pass(?:ed|es|ing)?|are green)\b|\b\d+\s+passed\b|测试[^。\n]{0,12}(?:通过|全绿|成功)", re.I)
 _SAME = re.compile(r"\bno (?:functional|behaviou?ral|behaviou?r|logic) (?:change|difference)s?\b|\bbehaviou?r (?:is|stays|remains) (?:the same|unchanged)\b"
                    r"|\b(?:pure|only a|just a) (?:refactor\w*|cleanup)\b|\bdoes(?: not|n't) change (?:the )?(?:behaviou?r|logic|results?|output)\b"
-                   r"|(?:行为|逻辑|结果|功能|输出)(?:保持)?(?:不变|没有变化|没有改变|未变)|(?:仅|只是|纯)(?:做了)?(?:重构|整理|格式)", re.I)
+                   r"|\b(?:results?|outputs?|numbers) (?:is|are|stays?|remains?) (?:exactly |completely |bit-for-bit )?(?:the same|unchanged|identical)\b|\b(?:same|identical) (?:results?|outputs?|numbers) as before\b"
+                   r"|(?:行为|逻辑|结果|功能|输出|数值)(?:完全|都|也|均)?(?:保持)?(?:完全)?(?:不变|没有变化|没有改变|未变|没变)"
+                   r"|(?:行为|逻辑|结果|功能|输出|数值)(?:(?:和|与|跟)(?:之前|以前|原来|改动前|修改前|原版)?(?:的)?(?:完全)?|完全)(?:一致|相同|一样)|(?:仅|只是|纯)(?:做了)?(?:重构|整理|格式)", re.I)
+# such a claim may be for a part only, or for what is still to be seen
+_PARTLY = re.compile(r"\b(?:default|existing|other|others|otherwise|rest|for|when|unless|except|if|should|would|must|will|ensure|make sure|verify|check|whether|public|api|interface|cli)\b"
+                     r"|默认|其他|其它|其余|原有|已有|除|当|如果|对于|应|需|确保|保证|确认|检查|验证|是否|接口|公开", re.I)
 TELLING = ("value", "condition", "guard", "test-expectation", "test-removed", "test-skipped", "test-fewer", "stub",
            "random", "hidden-error", "effect", "import-swapped", "unused-argument", "placeholder")
 
@@ -405,11 +411,35 @@ def _trust(told, result, known, say):
                 say("wrong", "report-tests", line, "the report says that a failing test failed before, or has nothing to do with the change; "
                     "%s passed on the version before it" % ", ".join(broke[:3]))
         if "same" not in done and _SAME.search(sentence) and result:
+            ran = result.get("ran") or {}
+            other = outcome.otherwise(ran)
+            if other:
+                done.add("same")
+                # said of everything, and shown to be another one: the claim is wrong. Of a part, or where the call may give something else each time: to look at
+                whole = ran.get("steady") and not _PARTLY.search(sentence) and not _of_a_part(sentence, known) and not _under(told, line, known)
+                say("wrong" if whole else "look", "report-same", line, "the report says that the behaviour stays the same: “%s”. The same call gives something else now: %s" % (
+                    _short(sentence), other))
+                continue
             against = [f for f in result["findings"] if f["kind"] in ("value", "condition", "guard", "effect", "random", "import-swapped", "hidden-error")]
             if against:
                 done.add("same")
                 say("look", "report-same", line, "the report says that the behaviour stays the same: “%s”. Against it: %s" % (
                     _short(sentence), "; ".join(_plain(f) for f in against[:3])))
+            elif not ran.get("alike") and any(f["kind"] == "not-run" for f in result["findings"]):
+                done.add("same")
+                say("unseen", "report-same", line, "the report says that the behaviour stays the same; nothing here shows it: “%s”" % _short(sentence))
+
+
+def _of_a_part(sentence, known):
+    """Whether a sentence names something of the project, in backticks or without."""
+    chinese = re.search("[\u4e00-\u9fff]", sentence)
+    return bool(names_in(sentence, known.defined) or paths_in(sentence)) or any(
+        word in known.defined and (chinese or "_" in word.strip("_") or re.search(r"[a-z][A-Z]", word)) for word in re.findall(r"[A-Za-z_]\w*", sentence))
+
+
+def _under(told, line, known):
+    """Whether a line of a report stands under a heading, or a line that ends in a colon, that names a part of the project."""
+    return any((s.lstrip().startswith("#") or s.rstrip("*_ ").endswith((":", "："))) and _of_a_part(s, known) for at, s in told if at < line)
 
 
 def _short(text, limit=110):

@@ -76,6 +76,14 @@ class SaidAndDone(ReportCase):
         text = self.texts("Pure refactor of `mean` and `LIMIT`, no functional changes.", "report-same")[0]
         self.assertIn("LIMIT = 10", text)
 
+    def test_ways_to_say_that_nothing_changed(self):
+        from flowreview.reportcheck import _SAME
+        for said in ("The output is unchanged.", "Results stay exactly the same.", "It gives the same results as before.", "No behavioural changes", "a pure refactor",
+                     "计算结果不变", "输出完全一致", "结果和之前一样", "行为没有变化", "数值保持不变", "只是重构"):
+            self.assertTrue(_SAME.search(said), said)
+        for said in ("The results changed.", "结果变了", "结果更好", "the same file", "Results are in out.csv", "结果见表"):
+            self.assertFalse(_SAME.search(said), said)
+
     def test_blocks_of_code_and_addresses_are_not_claims(self):
         report = "Changed `mean` and `LIMIT`.\n\n```python\nadded = nowhere.py\n```\nSee https://example.org/x/gone.py for more.\n"
         self.assertEqual(self.texts(report), [])

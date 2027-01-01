@@ -686,3 +686,21 @@ notebooks every code cell could be read.
 **A mistake of mine on the way**: a comparison of 301 commits said "no difference", and the same line said that it had compared 16. I had taken the wrong key. It was made again, with a count of what was compared and a letter changed on purpose: 301 commits, 55 million characters, no difference.
 
 **What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".
+
+## 2026-12-31, late: a practice project, and what it showed
+
+It was pushed (`7e5528a`) and installed. One thing I had told the owner was not exact: in the five real notebooks 56 of 64 pairs were told, not 58; the other 8 do not use the function at all, its name stands in a string or in a longer name. Nothing was missed.
+
+What is still missing is the owner's own trial. To make it cheap I built a small project outside this repository, with three changes an "assistant" makes on a double click, and a page that says what to do. Before handing it over I went through it myself.
+
+**The second change was the one that mattered.** The assistant says "I only tidied the code, the results stay the same" and has put the test rows into the mean. Reading cannot know. So the page said "cannot tell", which is right. Then both versions were run: 5.42 before, 4.05 now. And the verdict was "holds". The sentence had been recognised, but it was held against what reading
+had found and not against the two runs, and the summary did not name the other result. This is the very thing the tool is for.
+
+**What it does now.** Such a sentence is wrong when the same call gives something else, and the line has both values. To be sure of it: the sentence speaks of the whole change, the code gives the same when it is run twice, and the input is the same. Else it is a thing to look at; where nothing was run, the sentence is listed as not shown. The first lines of the page name a result that changed.
+On the way I saw that the command line and the hook of an assistant did not look at kept runs at all, unless the flow was asked for, so an assistant could be told "holds" where the page said otherwise. They look now.
+
+**A trap of Windows**: at first it was only "to look at", because the data file of the two runs differed. Git had written the version before with other line ends. What Git calls unchanged, and nobody has touched since the run, is the same input now.
+
+I looked at 6,226 sentences of real commit messages for the wider wording: one more is recognised than before.
+
+**Now**: Python 1010 (2 skipped), JS 272, acceptance 38 of 38, real VS Code 48 of 48. **What the owner decided** (2026-12-31, asked with one question): "提交、推送并更新 (Recommended)".

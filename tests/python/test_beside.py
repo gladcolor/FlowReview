@@ -203,6 +203,55 @@ def test_worth():
         self.assertTrue(result["ran"]["alike"])
         self.assertIn("The same call gives the same as before the change.", result["summary"])
 
+    def same(self, result):
+        return [(f["level"], f["text"].partition("”")[2] or f["text"]) for f in result["findings"] if f["kind"] == "report-same"]
+
+    def test_it_is_said_to_be_the_same_and_the_call_gives_something_else(self):
+        self.start()
+        self.edit("app/scale.py", ("sum(scaled)", "sum(values)"))
+        call = ("--beside", "--entry", "app/scale.py::total", "--call-json", '{"args": [[10, 20]]}')
+        for said in ("Only a cleanup.", "我只是整理了代码，计算结果不变。"):
+            result = self.ran(report=said)
+            self.assertEqual([level for level, _ in self.same(result)], ["unseen"], "nothing was run")
+            self.assertIn("nothing here shows it", next(f["text"] for f in result["findings"] if f["kind"] == "report-same"))
+        self.record(*call)
+        other = ". The same call gives something else now: `total` 33 → 30"
+        self.assertIn("The same call gives something else than before the change: `total` 33 → 30.", self.ran()["summary"])
+        for said, level in [("I tidied this up. No functional changes.", "wrong"), ("The results are the same as before.", "wrong"), ("我只是整理了代码，计算结果不变。", "wrong"),
+                            ("No behavior change to `scale`.", "look"), ("In app/scale.py: no functional changes.", "look"), ("## `scale`\n\n- no functional changes", "look"),
+                            ("The default behaviour is unchanged.", "look"), ("scale 的行为不变。", "look"), ("The total leaves the gain out now.", None)]:
+            with self.subTest(said=said):
+                result = self.ran(report=said)
+                self.assertEqual(self.same(result), [(level, other)] if level else [])
+                self.assertEqual(result["verdict"], "fails" if level == "wrong" else "holds")
+        # asked on the command line or by the hook of an assistant, without the pictures of the flow, it is the same verdict
+        plain = self.check(store=self.store(), report="No functional changes.")
+        self.assertEqual((plain["verdict"], self.same(plain), "flows" in plain), ("fails", [("wrong", other)], False))
+
+    def test_another_result_that_may_not_come_from_the_change_is_to_look_at(self):
+        said = "No functional changes."
+        self.start(**{"app/mixed.py": "import random\n\n\ndef mix(x):\n    return {'x': x + 1, 'id': random.SystemRandom().random()}\n",
+                      "data/rows.txt": "1\n2\n", "app/rows.py": "def count(path):\n    with open(path) as f:\n        return len(f.readlines())\n"})
+        # something else each time it is run: nothing is said
+        self.edit("app/mixed.py", ("x + 1", "x + 2"))
+        self.record("--beside", "--entry", "app/mixed.py::mix", "--call-json", '{"args": [1]}')
+        result = self.ran(report=said)
+        self.assertEqual(self.same(result), [("look", ". Against it: another value: 1 → 2")], "by reading alone")
+        self.assertNotIn("something else", result["summary"])
+        self.commit("mixed")
+        # the data is another one too
+        self.edit("app/rows.py", ("return len(f.readlines())", "rows = f.readlines()\n        return len(rows)"))
+        self.write({"data/rows.txt": "1\n2\n3\n"})
+        self.record("--beside", "--entry", "app/rows.py::count", "--call-json", '{"args": ["data/rows.txt"]}')
+        self.assertEqual([level for level, _ in self.same(self.ran(report=said))], ["look"])
+
+    def test_data_that_git_lays_out_with_other_line_ends_is_the_same_data(self):
+        self.start(**{"data/rows.txt": "1\n2\n", "app/rows.py": "def count(path):\n    with open(path) as f:\n        return len(f.readlines())\n"})
+        self.git("config", "core.autocrlf", "true")
+        self.edit("app/rows.py", ("return len(f.readlines())", "return len(f.readlines()) + 1"))
+        self.record("--beside", "--entry", "app/rows.py::count", "--call-json", '{"args": ["data/rows.txt"]}')
+        self.assertEqual(self.same(self.ran(report="No functional changes.")), [("wrong", ". The same call gives something else now: 2 → 3")])
+
     def test_what_differs_anyway_does_not_hide_that_the_rest_is_the_same(self):
         self.start(**{"app/both.py": "import random\n\n\ndef mark():\n    return random.SystemRandom().random()\n\n\n"
                                      "def scale(values):\n    mark()\n    return [v * 2 for v in values]\n"})

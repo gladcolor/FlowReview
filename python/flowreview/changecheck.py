@@ -962,8 +962,16 @@ class _Check:
                      and before[0].get("status") == after[0].get("status") == "ok")
         entry = ((after or before or ({},))[0].get("entry") or {}).get("key")
         self.ran_with = {"moved": moved, "before": headers[0], "after": headers[1], "result": gave, "alike": alike,
-                         "unsteady": unsteady, "own": self._own_tests().get(entry), "beside": None,
+                         "unsteady": unsteady, "steady": outcome.steady(before, after, self._as_committed), "entry": entry, "own": self._own_tests().get(entry), "beside": None,
                          "written": outcome.written(before, after), "pictures": outcome.pictures(before, after, used)}
+
+    def _as_committed(self, path, state):
+        """Whether a file a run read is there as the run read it, and is for Git what it was before the change."""
+        try:
+            now = os.stat(os.path.join(self.after.root, path))
+        except OSError:
+            return False
+        return [now.st_size, now.st_mtime_ns] == list(state[:2]) and path in self.before.names and path not in {f["path"] for f in self.files}
 
     def _results(self, before, after):
         """What two runs that were called alike show by themselves, whatever the code looks like."""
@@ -1663,7 +1671,8 @@ class _Check:
         self.compare()
         self.wrong()
         self.look()
-        pictures = self.flows(self.pictures)
+        # what kept runs show speaks for a change whether or not its flow is to be drawn
+        pictures = self.flows(self.pictures or self.book is not None)
         impact = self.impact()
         if self.pair:
             self.ran_with["beside"] = self._beside(*self.pair)
@@ -1671,9 +1680,11 @@ class _Check:
         self.unseen()
         out = dict(self.sides, files=self.files, functions=self.functions, findings=self.findings, impact=impact)
         if self.pictures:
-            out["flows"], out["ran"] = pictures, self.ran_with
+            out["flows"] = pictures
             if not self.sides["until"]["commit"]:
                 out["code"] = tested.code_of(self.after)
+        if self.pictures or self.pair and any(self.pair):
+            out["ran"] = self.ran_with
         if self.tested is not None:
             out["tested"] = dict({k: v for k, v in self.tested["tests"].items() if k != "passing"}, own=self._came_along(), state=self.tested["state"], at=self.tested["at"], scope=self.tested["scope"],
                                  python=self.tested.get("python"), runner=self.tested.get("runner"),
@@ -1837,9 +1848,12 @@ def summary(result):
 
 
 def _same_call(result):
+    """What the same call gave before the change and gives now, where both were run."""
     ran = result.get("ran") or {}
-    return "" if not ran.get("alike") else " The same call gives the same as before the change%s." % (
-        ", but for what differs each time it is run" if ran["unsteady"] else "")
+    if ran.get("alike"):
+        return " The same call gives the same as before the change%s." % (", but for what differs each time it is run" if ran["unsteady"] else "")
+    other = "" if _lead(result) else outcome.otherwise(ran)
+    return " The same call gives something else than before the change: %s." % other if other else ""
 
 
 def _by_hand_of(ran):

@@ -231,8 +231,7 @@ def run(store, since="HEAD", moment=None, like=None, entry=None, call=None, test
             twin.ensure()
             again = _record(store, root, twin, entry, call, ["--label", "once more"], cwd)
             moving = _others((made, best["snap"]), (again, _graph(twin, again)))[:20]
-            if moving:
-                old["unsteady"] = moving
+            old["unsteady"] = moving                      # nothing in it: it was tried, and gave the same twice
         out["before"] = _keep(store, old, best["was"])["runId"]
         if old.get("unsteady"):
             out["unsteady"] = old["unsteady"]
