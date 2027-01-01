@@ -8,7 +8,8 @@ This EXECUTES the project. It is one file without imports from this package, bec
 folder it lies in must not be on the path of the tests: a project has its own ``steps.py``.
 ``spec.json`` holds ``root``, ``out``, ``files`` (tests, relative to the root), ``watch``
 (the files whose lines are noted) and, where asked for, ``given`` (the functions whose calls are
-noted: ``given.py``, which is loaded by its path). The answer is written to ``out``.
+noted: ``given.py``, which is loaded by its path, also for what it takes out of a text). The
+answer is written to ``out``.
 """
 
 import importlib.util
@@ -130,8 +131,9 @@ class Lines:
 class Outcomes:
     ORDER = ("passed", "skipped", "failed")
 
-    def __init__(self, root):
+    def __init__(self, root, clean):
         self.root, self.of, self.errors, self.missing, self.empty, self.held = root, {}, [], {}, [], {}
+        self.clean = clean            # takes out of a text what was made for this run: temporary folders, the moment
         self.why = {}                 # name of a failing test -> the last word of its failure
 
     def absent(self, told):
@@ -152,10 +154,11 @@ class Outcomes:
         module = self.absent(told)
         lines = [line for line in str(told).splitlines() if line.strip()]
         said = [line[1:] for line in lines if line.startswith("E ")] or lines[-1:]
-        said = " ".join(" ".join(said).split())
-        for here in (self.root.replace("\\", "\\\\"), self.root, self.root.replace("\\", "/")):     # as a path is printed
-            said = said.replace(here, "")
-        self.why[name] = re.sub(r"\b0x[0-9a-fA-F]+", "0x", said)[:300]
+        # cut off last: a path that is longer on one side would move the end of what is compared
+        said = re.sub(r"\b0x[0-9a-fA-F]+", "0x", self.clean(" ".join(" ".join(said).split())))
+        # pytest leaves the middle out of a long path, and with it what shows that it is a temporary one
+        said = re.sub(r"(?<=[\\/]pytest-)\d+(?=[\\/])", "N", said)
+        self.why[name] = said if len(said) <= 300 else said[:300].rpartition(" ")[0] or said[:300]      # not half of a key, which is not known for one
         if module:
             self.of.pop(name, None)
             self.missing.setdefault(module, []).append(name)
@@ -361,13 +364,12 @@ def main():
     sys.path[:] = [root] + [p for p in sys.path if os.path.abspath(p or ".") != here]
     reach(sources(root, spec["files"], bool(spec.get("apart"))), bool(spec.get("apart")))
     sys.argv = ["pytest"] + spec["files"]
-    noting = None
-    if spec.get("given"):
-        found = importlib.util.spec_from_file_location("_flowreview_given", os.path.join(here, "given.py"))
-        module = importlib.util.module_from_spec(found)
-        found.loader.exec_module(module)
-        noting = module.Given(root, spec["given"]["wanted"], spec["given"]["tests"], spec["given"].get("only"))
-    outcomes, lines, broken = Outcomes(root), Lines(root, spec["watch"], noting), None
+    found = importlib.util.spec_from_file_location("_flowreview_given", os.path.join(here, "given.py"))
+    module = importlib.util.module_from_spec(found)
+    found.loader.exec_module(module)
+    given = spec.get("given")
+    noting = module.Given(root, given["wanted"], given["tests"], given.get("only")) if given else None
+    outcomes, lines, broken = Outcomes(root, module.Describe(root).clean), Lines(root, spec["watch"], noting), None
     runner = "pytest" if importlib.util.find_spec("pytest") else "unittest"
     lines.start()
     try:

@@ -56,7 +56,7 @@ MACHINE_PATH = re.compile(r"^[A-Za-z]:[\\/]\w|^/(home|Users)/\w|^\\\\\w")
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 LEVELS = ("wrong", "look", "unseen")
-ORDER = ("syntax", "shift", "import", "name", "attribute", "call", "unpack", "flow-unset", "run-fails", "tests-fail", "tests-failed-before", "kept-fails", "other-answer",
+ORDER = ("syntax", "shift", "import", "name", "attribute", "call", "unpack", "flow-unset", "run-fails", "tests-fail", "tests-fail-anew", "tests-unsteady", "tests-failed-before", "kept-fails", "other-answer",
          "asked-not-to", "asked-missing", "asked-beyond", "asked-untouched", "asked-value", "asked-same", "asked-unread",
          "result-empty", "report-value", "report-claim", "report-path", "report-name", "report-tests", "report-same", "report-unsaid",
          "import-gone", "flow-input", "flow-back", "flow-key", "flow-gap", "flow-unread",
@@ -1431,8 +1431,8 @@ class _Check:
         count = self.tested["tests"]
         failing, many = count.get("failing") or [], count["failed"] + count["errors"]
         then, total = count.get("before") or {}, count["passed"] + many
-        old = [name for name in failing if then.get(name) == "same"]
-        new, many = [name for name in failing if name not in old], many - len(old)
+        old, odd, unsteady = ([name for name in failing if then.get(name) == how] for how in ("same", "other", "unsteady"))
+        new, many = [name for name in failing if then.get(name) not in ("same", "other", "unsteady")], many - len(old) - len(odd) - len(unsteady)
         if many:
             broke = sum(then.get(name) == "passed" for name in new)
             self.say("wrong", "tests-fail", "%s of %d fail%s on this code%s: %s" % (
@@ -1443,6 +1443,19 @@ class _Check:
             self.say("look", "tests-failed-before", "%s of %d fail%s on this code, and failed in the same way before the change: %s" % (
                 _n(len(old), "test"), total, "s" if len(old) == 1 else "",
                 ", ".join(old[:4]) + (" and %d more" % (len(old) - 4) if len(old) > 4 else "")))
+        if unsteady:
+            self.say("look", "tests-unsteady", "%s of %d failed in one run on this code and passed when only the files with a failure were run again: %s" % (
+                _n(len(unsteady), "test"), total, ", ".join(unsteady[:4]) + (" and %d more" % (len(unsteady) - 4) if len(unsteady) > 4 else "")))
+        # a test that failed before is no proof against the change, whatever it says now: both words are shown
+        words = count.get("words") or {}
+        for name in [name for name in odd if name in words]:
+            self.say("look", "tests-fail-anew", "the test %s fails on this code, and failed in another way before the change" % name,
+                     before=words[name][0], after=words[name][1])
+        rest = [name for name in odd if name not in words]
+        if rest:
+            self.say("look", "tests-fail-anew", "%s of %d fail%s on this code, and failed in another way before the change: %s" % (
+                _n(len(rest), "more test" if words else "test"), total, "s" if len(rest) == 1 else "",
+                ", ".join(rest[:4]) + (" and %d more" % (len(rest) - 4) if len(rest) > 4 else "")))
         # what kept a test from being asked says nothing about the code, for it or against it
         where = "Python %s" % self.tested.get("python", "")
         if self.tested.get("broken"):
@@ -1713,7 +1726,7 @@ class _Check:
         if self.pictures or self.pair and any(self.pair):
             out["ran"] = self.ran_with
         if self.tested is not None:
-            out["tested"] = dict({k: v for k, v in self.tested["tests"].items() if k != "passing"}, own=self._came_along(), state=self.tested["state"], at=self.tested["at"], scope=self.tested["scope"],
+            out["tested"] = dict({k: v for k, v in self.tested["tests"].items() if k not in ("passing", "words")}, own=self._came_along(), state=self.tested["state"], at=self.tested["at"], scope=self.tested["scope"],
                                  python=self.tested.get("python"), runner=self.tested.get("runner"),
                                  whole=not self.tested.get("broken") and not self.tested["tests"].get("missing"))
         if answered:
@@ -1859,9 +1872,14 @@ def verdict(result):
     if "wrong" in levels:
         return "fails"
     # where every step ran and the same call has no result any more, that speaks against it
-    # and an import of a file that is gone works only with a library nobody here knows of
-    lost = any(f["kind"] == "import-gone" for f in result["findings"])
-    return "unknown" if "unseen" in levels or lost or _lead(result) else "holds"
+    return "unknown" if _open(result) or _lead(result) else "holds"
+
+
+def _open(result):
+    """Whether something of it is not known. An import of a file that is gone works only with a library nobody
+    here knows of; a test that failed before and fails in another way now, or fails in one run and passes in the next,
+    speaks neither for the change nor against it."""
+    return any(f["level"] == "unseen" or f["kind"] in ("import-gone", "tests-fail-anew", "tests-unsteady") for f in result["findings"])
 
 
 def _lead(result):
@@ -1917,7 +1935,7 @@ def _summary(result, lead=None):
     if result["verdict"] == "fails":
         return "%s failed the check. %s." % (_n(counts["wrong"], "thing"), what[0].upper() + what[1:])
     look = " %s worth a look." % _n(counts["look"], "place is", "places are") if counts["look"] else ""
-    if not any(f["level"] == "unseen" or f["kind"] == "import-gone" for f in result["findings"]):
+    if not _open(result):
         if not changed:
             return "It is the same program: only words, layout or names changed." + look
         if not code_changed:
@@ -1931,6 +1949,15 @@ def _summary(result, lead=None):
         return "Reading could not establish whether the program is the same." + look
     ran = result.get("tested") or {}
     if ran.get("state") == "current" and ran["passed"]:
+        then = list((ran.get("before") or {}).values())
+        anew, unsteady = then.count("other"), then.count("unsteady")
+        if (anew or unsteady) and not counts["unseen"]:
+            return "%s on this code.%s%s %s.%s%s" % (
+                _n(ran["passed"], "test passes", "tests pass"),
+                " %s the change and fail%s in another way now: what that shows of it is for a person to say." % (
+                    _n(anew, "other failed before", "others failed before"), "s" if anew == 1 else "") if anew else "",
+                " %s failed in one run on this code and passed in another: that settles nothing." % _n(unsteady, "test") if unsteady else "",
+                what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
         return "%s on this code, which does not show everything that changed (see “Not seen”). %s.%s%s" % (
             _n(ran["passed"], "test passes", "tests pass"), what[0].upper() + what[1:], _by_hand_of(ran) + _same_call(result) + _same_inputs(result), look)
     return "Nothing wrong was found by reading; whether it does what it should is not shown. %s.%s%s" % (what, _same_call(result), look)

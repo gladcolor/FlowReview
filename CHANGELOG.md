@@ -42,6 +42,9 @@ First version.
   version before the change, in a temporary copy. Without a run to repeat it takes
   the tests nearest to the change and keeps the one that shows the most. A result with
   named parts is told part by part. A test that passed before and fails now is wrong.
+  One that failed before the change too is not held against it, also where its message names
+  a temporary folder; where it fails in another way now, you see what it said then and what it says now.
+  A test that fails only together with other test files, or only now and then, is not held against it either.
   Tests that were there before the change are tried before those that came with it,
   and a test that came with it is marked as such, also where passing tests are counted.
 - What two runs show by themselves is told: a call that went through and stops

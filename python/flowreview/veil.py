@@ -21,7 +21,7 @@ _WORD = re.compile(r"(?i)(?:^|[\W_])(?:key|token)$")
 _RANDOM = re.compile(r"(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])[A-Za-z0-9_+/=.-]{20,}\Z")
 _KEY = re.compile(r"\b(?:[spr]k-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}"
                   r"|xox[abprs]-[\w-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+)")
-_PAIR = re.compile(r"""([A-Za-z_][\w.-]*)(['"]?\]?\s*(?::\s*[\w.\[\], |]+?\s*(?==))?[=:]=?\s*)([rbuRBU]{0,2})('[^'\n]*'|"[^"\n]*")""")
+_PAIR = re.compile(r"""([A-Za-z_][\w.-]*)(['"]?\]?\s*(?::\s*[\w.\[\], |]+?\s*(?==))?[=:]=?\s*)([rbuRBU]{0,2})('[^'\n]*(?:'|\Z)|"[^"\n]*(?:"|\Z))""")
 
 
 def secret(name):
@@ -44,7 +44,8 @@ def veil(text, taken=None):
         return text
 
     def pair(m):
-        if not keeps(m[1], m[3] + m[4]) or HIDDEN in m[4]:
+        whole = m[4] if len(m[4]) > 1 and m[4][-1] == m[4][0] else m[4] + m[4][0]      # a text that was cut ends within a value
+        if not keeps(m[1], m[3] + whole) or HIDDEN in m[4]:
             return m[0]
         if taken is not None:
             taken.add(m[3] + m[4])

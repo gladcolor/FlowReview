@@ -27,9 +27,11 @@ from datetime import datetime, timezone
 from . import versions
 from .model import FlowReviewError
 from .project import in_the_cloud
+from .veil import veil
 
 FILE = "tested.json"
 NAMES = 5000         # names of tests that passed which are kept
+WORDS = 3            # tests that failed before in another way of which the words are kept
 
 
 def code_of(project):
@@ -127,35 +129,68 @@ def _tests(root, files, watch, python, apart=None, given=None):
         os.rmdir(folder)
 
 
+def _with(files, names, runner):
+    """The test files these tests are in; all of them where the runner does not say it."""
+    if runner != "pytest":                       # it says `folder/test_a.py::test_b`, seen from its own root
+        return files
+    return [rel for rel in files if any(("/" + name.partition("::")[0]).endswith("/" + rel) or
+                                        ("/" + rel).endswith("/" + name.partition("::")[0]) for name in names)]
+
+
+def _once_more(root, files, found, known, python, say):
+    """What looks like a fault of the change is run again on the same code, as it was run on the version before:
+    without the other test files and without a note of its calls. ``unsteady``: it passes there. Another test left
+    something behind, or it fails now and then, or being watched disturbs it: that is no evidence."""
+    doubt = [name for name, then in known.items() if then in ("passed", "unknown")]
+    if not doubt:
+        return
+    say("\nThe files with a failure once more, on this code: do they fail each time?")
+    try:
+        again = _tests(root, _with(files, list(known), found["runner"]), [], python)["tests"]
+    except FlowReviewError:
+        return
+    for name in doubt:                           # a file that did not load goes by its own name, and its tests are there now
+        if name not in again["why"] and (again["of"].get(name) == "passed" or any(other.startswith(name + "::") for other in again["of"])):
+            known[name] = "unsteady"
+
+
 def _before(root, since, files, found, python, say, was=None):
     """Whether what fails now failed before the change: ``passed``, ``same`` (with the same words),
     ``other`` (it failed there too, in another way: files that are not in Git may be what it
-    misses) or ``unknown``, for each failing test. The old version is laid out in the temporary folder."""
+    misses) or ``unknown``, for each failing test; and the words of the first ``other`` ones, then
+    and now. The old version is laid out in the temporary folder."""
     failing = found["tests"]["failing"]
-    known = dict.fromkeys(failing, "unknown")
-    if found["runner"] == "pytest":              # `folder/test_a.py::test_b`, seen from pytest's own root
-        files = [rel for rel in files if any(("/" + name.partition("::")[0]).endswith("/" + rel) or
-                                            ("/" + rel).endswith("/" + name.partition("::")[0]) for name in failing)]
+    known, words = dict.fromkeys(failing, "unknown"), {}
+    files = _with(files, failing, found["runner"])
     folder = os.path.realpath(tempfile.mkdtemp(prefix="flowreview-before-"))
     try:
         versions.lay_out(root, versions.commit_of(root, since), folder, was)
         files = [rel for rel in files if os.path.isfile(os.path.join(folder, rel.replace("/", os.sep)))]
         if not files:
-            return known
+            return known, words
         say("\nThe same tests on the version before the change, in a copy in the temporary folder: did they fail there too?")
         old = _tests(folder, files, [], python, apart=root)
         if old["foreign"]:           # installed in place: the copy was tested on the code of the project itself
-            return known
+            return known, words
         for name in failing:
             if old["tests"]["of"].get(name) == "passed":
                 known[name] = "passed"
             elif name in old["tests"]["why"]:
-                known[name] = "same" if old["tests"]["why"][name] == found["tests"]["why"].get(name) else "other"
+                then, now = old["tests"]["why"][name], found["tests"]["why"].get(name, "")
+                known[name] = "same" if then == now else "other"
+                if then != now and len(words) < WORDS:
+                    words[name] = _apart(veil(then), veil(now))
     except (OSError, tarfile.TarError, FlowReviewError):
         pass
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    return known
+    return known, words
+
+
+def _apart(then, now, lead=40):
+    """Two texts to be read beside each other: long ones from a little before the place where they part."""
+    at = len(os.path.commonprefix([then, now])) - lead
+    return [then, now] if at < lead or max(len(then), len(now)) < 3 * lead else ["…" + then[at:], "…" + now[at:]]
 
 
 def run(root, store, since="HEAD", scope="reach", python=None, say=print, was=None, both=True):
@@ -190,7 +225,8 @@ def run(root, store, since="HEAD", scope="reach", python=None, say=print, was=No
     began = time.time()
     found = _tests(project.root, files, watch, python, given=given)
     if found["tests"]["failing"]:
-        found["tests"]["before"] = _before(project.root, since, files, found, python, say, was)
+        found["tests"]["before"], found["tests"]["words"] = _before(project.root, since, files, found, python, say, was)
+        _once_more(project.root, files, found, found["tests"]["before"], python, say)
     passing = {}                                 # name without its parameters -> how often it passed
     for name, came in found["tests"]["of"].items():
         name = name.partition("[")[0]

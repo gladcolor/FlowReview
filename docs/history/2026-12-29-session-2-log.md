@@ -769,3 +769,19 @@ Python 1076 tests (2 skipped), JS 274, acceptance 38 of 38, real VS Code 48 of 4
 **What the owner decided** (2027-01-01, asked with one question, after the result and what it does not do had been shown): "提交、推送并更新 (Recommended)".
 
 **Two guesses I had written down as probable, and then tried**: that one difference lies beyond the calls that are noted (wrong: the list of countries it needs is loaded in another test on the version before, and calls are paired within one test), and that two planted faults are missed for a weakness of the comparison (wrong: in one the tests go through the command line, which is not followed; in the other the input is so large that the durations in it are part of a digest).
+
+**After the push: the same button with every test, as the owner will press it.** My trials had run at most 12 test files for each commit. Five commits with all of theirs (42 to 108 files) took 2 to 7 minutes each and lost nothing.
+
+**What I found there is worse than slowness**: a change whose tests had been failing for long was told as "does not hold". A failure is held against the version before the change, and is no fault of the change when it was the same there. "The same" meant the same words, and pytest writes the folder it made for the run into them, `pytest-0` the first time and `pytest-1` the second. So no failure that names such a folder was ever the same. In the trial of 32 real commits 5 were "does not hold", and all 5 were this. I had looked at these results before and only asked whether the differences told were true, not whether the verdict was.
+
+Two repairs, because there were two mistakes:
+- What is made for one run is taken out of the words before they are cut to length and compared.
+- A test that failed before and fails in another way now is not `wrong` any more. It proves nothing against the change. It does not speak for it either: my first version said "holds" there, which the tests showed at once. Now it is "cannot tell", with what the test said then and what it says now.
+
+**And a second way to the same false word**, found by asking how the two sides are run. On this code all test files run together; on the version before only those with a failure. So a test that fails only because another file left something behind passes there, and was told as "passed before the change". An example of eight lines did it. The same goes for a test that fails now and then, and for one that is disturbed because its calls are noted, which is done on this code only. What looks like a fault of the change is now run once more on this code, in the way it was run on the version before. If it passes there, it settles nothing, and the page says so. What this costs: one more run of the files with a failure, and a change that really breaks a test only together with another file is now "cannot tell" instead of "does not hold".
+
+**A hole in the hiding of passwords**, seen in passing: the message of a failing test can have the whole environment in it, and a text that is cut off within a value has no closing quote, by which the value was recognised. It is hidden up to the end of the text now (`veil.py`).
+
+**The 32 commits again with the finished code**: no "does not hold", no error, and one further difference, which I read: true. Python 1085 tests (2 skipped), JS without a failure, acceptance 38 of 38, real VS Code 48 of 48.
+
+**What the owner decided** (2027-01-01, asked with one question, after the fault, the repair and its cost had been shown): "提交、推送并更新 (Recommended)".

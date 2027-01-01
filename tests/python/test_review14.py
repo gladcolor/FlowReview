@@ -294,6 +294,13 @@ class Evidence(unittest.TestCase):
         argv = {"runId": "r", "call": {"argv": ["--password", "canary", "--api-key=canary", "--n=3"]}}
         self.assertEqual(outcome.about((argv, {}))["call"], "--password, •••, --api-key=•••, --n=3")
 
+    def test_a_text_that_was_cut_off_within_a_value(self):
+        text = "'X' found in environ({'A': 'b', 'MY_API_KEY': 'canary and more', 'N': 'it is', \"DB_PASSWORD\": \"canary\"})"
+        for n in range(len(text) + 1):
+            self.assertNotRegex(veil.veil(text[:n]), "[ck]?cana|'c", text[:n])
+        for cut in ["'X' found in environ({'A': 'b', 'N': 'it", "password = '", "it's the key: 'a", "the user's password"]:
+            self.assertEqual(veil.veil(cut), cut)
+
     def test_what_the_step_does_have_can_be_said(self):
         source = "table = read_csv(path, nrows=3)"
         for text in ["Reads the CSV file, e.g. a table of 3 rows.", "Makes a 2D table.", "Reads `path`."]:

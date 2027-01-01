@@ -9,7 +9,7 @@ import warnings
 from unittest import mock
 
 from helpers import CLI, REPO, ProjectCase
-from flowreview import changecheck, tested
+from flowreview import changecheck, given, tested, testrun
 from flowreview.project import Project
 from flowreview.store import Store
 from test_changecheck import BASE, ChangeCase
@@ -159,6 +159,189 @@ class WhatRan(TestedCase):
         self.assertIn("passed on the version before it", self.of(result, "report-tests")[0]["text"])
         # nothing of the copy is left, and nothing was written into the project
         self.assertEqual([p for p in self.git("status", "--porcelain").splitlines() if ".flowreview" not in p], ["M app/stats.py"])
+
+    def test_a_failure_that_names_a_folder_made_for_the_run_is_the_same_failure(self):
+        self.write({"tests/test_old.py": """
+            import os
+            import tempfile
+            import unittest
+
+            from app.stats import LIMIT
+
+
+            class Old(unittest.TestCase):
+                def setUp(self):
+                    self.folder = tempfile.mkdtemp()
+                    self.addCleanup(os.rmdir, self.folder)
+
+                def test_gone(self):
+                    self.assertTrue(LIMIT)
+                    open(os.path.join(self.folder, "gone.csv"))
+
+                def test_far_into_what_is_said(self):
+                    raise ValueError("no " * 90 + os.path.join(self.folder, "x" * 30) + " of %d" % (LIMIT > 0))
+            """})
+        self.commit("tests that fail")
+        self.swap("app/stats.py", "LIMIT = 10", "LIMIT = 11")
+        self.changed("--tests", "all", expect=0)
+        result = self.result()
+        self.assertEqual(self.of(result, "tests-fail") + self.of(result, "tests-fail-anew"), [])
+        found = self.of(result, "tests-failed-before")
+        self.assertEqual(len(found), 1)
+        self.assertIn("2 tests of 4 fail on this code, and failed in the same way before the change", found[0]["text"])
+
+    @unittest.skipUnless(PYTEST, "pytest is not installed")
+    def test_the_folder_pytest_numbers_for_each_run(self):
+        self.write({"tests/test_old.py": """
+            from app.stats import LIMIT
+
+
+            def test_there(tmp_path):
+                assert LIMIT
+                assert (tmp_path / "gone.csv").exists()
+            """})
+        self.commit("a test that fails")
+        self.swap("app/stats.py", "LIMIT = 10", "LIMIT = 11")
+        self.changed("--tests", "all", expect=0)
+        result = self.result()
+        self.assertEqual(self.of(result, "tests-fail") + self.of(result, "tests-fail-anew"), [])
+        self.assertIn("in the same way", self.of(result, "tests-failed-before")[0]["text"])
+
+    def test_a_long_path_that_pytest_leaves_the_middle_out_of(self):
+        words = []
+        for run in "0", "1":
+            out = testrun.Outcomes(self.root, given.Describe(self.root).clean)
+            out.failed("tests/test_old.py::test_there", "E   AssertionError: assert False\nE    +  where False = exists()\n"
+                       "E    +    where exists = WindowsPath('C:/Users/me/a long way/...-of-me/pytest-%s/test_there0/kept pytest-7.txt').exists" % run)
+            words.append(out.why["tests/test_old.py::test_there"])
+        self.assertEqual(words[0], words[1])
+        self.assertIn("kept pytest-7.txt", words[0])
+
+    def test_what_failed_before_in_another_way_is_no_fault_of_the_change(self):
+        self.write({"tests/test_old.py": """
+            import unittest
+
+            from app.stats import LIMIT
+
+
+            class Old(unittest.TestCase):
+                def test_limit(self):
+                    self.assertEqual(LIMIT, 12)
+            """})
+        self.commit("a test that fails")
+        self.swap("app/stats.py", "LIMIT = 10", "LIMIT = 11")
+        self.changed("--tests", "all", expect=5)
+        result = self.result()
+        self.assertEqual(self.of(result, "tests-fail"), [])
+        found = self.of(result, "tests-fail-anew")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["level"], "look")
+        self.assertIn("test_limit", found[0]["text"])
+        self.assertIn("in another way", found[0]["text"])
+        self.assertIn("10 != 12", found[0]["before"])
+        self.assertIn("11 != 12", found[0]["after"])
+        self.assertEqual(result["verdict"], "unknown")
+        self.assertTrue(result["summary"].startswith(
+            "2 tests pass on this code. 1 other failed before the change and fails in another way now: what that shows of it is for a person to say."), result["summary"])
+        # one that the change broke is still held against it, and is told apart from it
+        self.swap("app/stats.py", "/ len(values)", "/ 7")
+        self.changed("--tests", "all", expect=4)
+        result = self.result()
+        found = self.of(result, "tests-fail")
+        self.assertIn("2 tests of 3 fail on this code and passed before the change", found[0]["text"])
+        self.assertNotIn("test_limit", found[0]["text"])
+        self.assertEqual(len(self.of(result, "tests-fail-anew")), 1)
+
+    def test_many_that_failed_before_in_another_way_are_not_each_told(self):
+        self.write({"tests/test_old.py": "import unittest\n\nfrom app.stats import LIMIT\n\n\nclass Old(unittest.TestCase):\n"
+                    + "".join("    def test_%d(self):\n        self.assertEqual(LIMIT, %d)\n\n" % (n, 20 + n) for n in range(6))})
+        self.commit("tests that fail")
+        self.swap("app/stats.py", "LIMIT = 10", "LIMIT = 11")
+        self.changed("--tests", "all", expect=5)
+        found = self.of(self.result(), "tests-fail-anew")
+        self.assertEqual(len(found), 4)
+        self.assertIn("3 more tests", found[-1]["text"])
+        self.assertNotIn("before", found[-1])
+
+    def unsteady(self, first, then):
+        self.write({"tests/test_a.py": first, "tests/test_b.py": then})
+        self.commit("two that do not go together")
+        self.swap("app/stats.py", "return sum(values) / len(values)", "total = sum(values)\n    return total / len(values)")
+        self.changed("--tests", "all", expect=5)
+        result = self.result(report="All tests pass.")
+        self.assertEqual(self.of(result, "tests-fail"), [])
+        self.assertEqual([f["level"] for f in self.of(result, "report-tests")], ["look"])
+        self.assertEqual(result["verdict"], "unknown")
+        found = self.of(result, "tests-unsteady")
+        self.assertEqual([f["level"] for f in found], ["look"])
+        self.assertIn("failed in one run on this code and passed when only the files with a failure were run again", found[0]["text"])
+        self.assertIn("test_b", found[0]["text"])
+        self.assertIn("in one run on this code and passed in another: that settles nothing.", result["summary"])
+        # what the change did break is still held against it
+        self.swap("app/stats.py", "total / len(values)", "total / 7")
+        self.changed("--tests", "all", expect=4)
+        result = self.result(report="All tests pass.")
+        self.assertNotIn("test_b", self.of(result, "tests-fail")[0]["text"])
+        self.assertEqual([f["level"] for f in self.of(result, "report-tests")], ["wrong"])
+        self.assertEqual(len(self.of(result, "tests-unsteady")), 1)
+
+    def test_a_test_that_fails_only_after_another_one(self):
+        self.unsteady("""
+            import os
+            import unittest
+
+
+            class First(unittest.TestCase):
+                def test_it(self):
+                    os.environ["LEFT_BEHIND"] = "1"
+            """, """
+            import os
+            import unittest
+
+
+            class Second(unittest.TestCase):
+                def test_it(self):
+                    self.assertNotIn("LEFT_BEHIND", os.environ)
+            """)
+
+    @unittest.skipUnless(PYTEST, "pytest is not installed")
+    def test_a_file_that_does_not_load_after_another_one(self):
+        self.unsteady("""
+            import sys
+            import types
+
+            sys.modules["json.tool"] = types.ModuleType("json.tool")
+
+
+            def test_it():
+                pass
+            """, """
+            from json.tool import main
+
+
+            def test_it():
+                assert main
+            """)
+
+    def test_a_test_that_noting_its_calls_disturbs(self):
+        self.write({"tests/test_old.py": """
+            import os
+            import unittest
+
+            from app.stats import mean
+
+
+            class Old(unittest.TestCase):
+                def test_order_of_a_set(self):
+                    self.assertEqual(mean([2]), 2)
+                    self.assertNotEqual(os.environ.get("PYTHONHASHSEED"), "0")      # it is fixed where the calls are noted
+            """})
+        self.commit("a test that the order of a set decides")
+        self.swap("app/stats.py", "return sum(values) / len(values)", "total = sum(values)\n    return total / len(values)")
+        self.changed("--tests", "all", expect=5)
+        result = self.result()
+        self.assertEqual(self.of(result, "tests-fail"), [])
+        self.assertEqual(len(self.of(result, "tests-unsteady")), 1)
 
     def test_a_project_that_is_installed_in_place_answers_for_no_copy(self):
         self.swap("app/stats.py", "/ len(values)", "/ (len(values) + 1)")

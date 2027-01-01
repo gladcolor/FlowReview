@@ -42,7 +42,7 @@ the results, the parameters and each changed function step by step. See "After e
 | In an assistant | `check-change --hook`, for `UserPromptSubmit` and `Stop`; the command *Copy the Hook That Checks Every Change* gives the text for its settings |
 | The model | `versions.py` (two versions, one held in memory), `steps.py` (a function as steps, side by side), `problems.py` (what must fail), `changecheck.py` (what to look at, what was not seen, the verdict), `reportcheck.py` (the report, its numbers), `taskcheck.py` (the task), `asked.py` (the message the hook keeps), `chinese.py` (the sentences in Chinese), all in `python/flowreview/` |
 
-**Verified on 2027-01-01**, on the code as it is: Python 1076 tests (2 skipped), JS 274, acceptance 38 of 38, the package built and its content checked,
+**Verified on 2027-01-01**, on the code as it is: Python 1085 tests (2 skipped), JS 274, acceptance 38 of 38, the package built and its content checked,
 real VS Code 1.151.1 48 of 48 checks. The test files of "The same inputs, before and now" and of what runs the tests (`test_answers`, `test_review15`, `test_review16`, `test_tested`, `test_beside`) also pass on Python 3.9 and 3.12. **One run on 2026-12-31 had 27 of 46**: the canvas did not follow a file that was written while it was open, and nearly all the rest hangs on that step.
 VS Code's own logs of that window have no event for the file, which was written some 24 seconds after the window opened, and in another window its file watcher had crashed and been started again.
 So the editor can miss a change, and a page that was not told goes on showing the old verdict. `src/sweep.js` looks for what it missed ("After every change" below).
@@ -61,6 +61,7 @@ mouse. The owner had this build installed on 2026-12-30 (22:16), and has not sai
 On the same evening they said yes to committing and pushing all of this. Every later commit is theirs to ask for again. What was
 repaired in the night to 2026-12-31 (false notices, the endless search for a name, Git asked twice) they had committed, pushed and installed the next morning.
 `src/sweep.js` came after that; they said yes to committing, pushing and installing it the same day.
+The repair of the false "does not hold" for tests that had failed before (2027-01-01) is the latest; they said yes to committing, pushing and installing it the same day.
 The repair of the kept moments (a rebase or `--amend` hid a change, "After every change" below) is later still; they said yes to committing, pushing and installing that too, the same day.
 What had passed in silence (`tests/python/test_quiet.py`, "Nothing changed" below) was repaired after that; they said yes to committing, pushing and installing it, and that they have not tried the page yet.
 After that (night of 2026-12-31): the speed on a large project, files that are only in the cloud, "Checking the change…" in the status bar, the function called `top`
@@ -226,7 +227,17 @@ After that (night of 2026-12-31): the speed on a large project, files that are o
   pytest. Only a test that ran and failed is `wrong`.
 - **A failure is held against the version before the change** (`tested._before`):
   the old version is laid out in the temporary folder and the failing test files
-  run there. Failed with the same words: worth a look, not wrong. Where the
+  run there. Failed with the same words: worth a look, not wrong (`tests-failed-before`).
+  Failed there with other words: not wrong either, but the verdict is "cannot tell"
+  and both words are shown (`tests-fail-anew`). Until 2027-01-01 that was `wrong`, and the words
+  were compared with the numbered folder pytest makes for each run in them: every test with
+  `tmp_path` in its message that had failed for months made a change "does not hold".
+  What is made for one run is taken out before the words are cut and compared
+  (`given.Describe.clean`, `testrun.Outcomes.failed`).
+  What passed there, or is not there, and fails here is run once more on this code under the
+  same conditions as there (`tested._once_more`): only the files with a failure, no calls noted,
+  no fixed hash seed. Passes it now, it is `tests-unsteady`, "cannot tell". Without that a test which
+  fails only after another test file was told as broken by the change. Where the
   project is installed in place, the copy would be tested on the new code
   (`foreign`), and nothing is said.
 - **Weaker tests do not settle it** (`tests-changed`).
@@ -391,6 +402,11 @@ because the tests written with them do not load before them.
 this part, saw as another answer, all 28 are told. Of the 29 the tests notice 4 are not told: two show only in a program the tests start, one function gives its results one by one, and in one the input is too large to recognise its durations.
 *Small projects*: 93 and then 177 by a second model, to break it; what came of them is in `test_review15.py` and `test_review16.py`.
 *Not met*: the design wanted the second change of the practice project told. No test there reaches it.
+*With every test file that reaches the change*, as the button runs them (42 to 108 files; 5 of these commits): 2 to 7 minutes, not cut off by its time limit, nothing lost against
+the runs with 12 files, more functions compared, one more difference, a true one.
+*The verdict in the same runs*: of 32 commits (24 and 8 of this project) 5 were "does not hold", **all five false**: tests that had failed before the change too, and named a temporary folder.
+After the repair (`tests-failed-before`, `tests-fail-anew`, `tests-unsteady` above): none of the 32, and no error. What the functions answer came out as before, but for what the
+time limit cuts off in this project's own slow tests, and for one further difference, a true one. On these commits the check has not been seen to miss a fault either, but none of them is known to have one.
 
 ### Next, in order
 

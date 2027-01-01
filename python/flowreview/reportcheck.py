@@ -389,9 +389,14 @@ def _trust(told, result, known, say):
                     and not any(">>>" in known.after.module(rel).source for rel in known.after.files()):
                 say("wrong", "report-tests", line, "the report says that tests pass, and the project has no tests")
             elif ran.get("state") == "current" and ran["failed"] + ran["errors"]:
-                many = ran["failed"] + ran["errors"]
-                say("wrong", "report-tests", line, "the report says that tests pass, and %d of them fail%s on this code: %s" % (
-                    many, "s" if many == 1 else "", ", ".join(ran["failing"][:3])))
+                unsteady = [name for name, then in (ran.get("before") or {}).items() if then == "unsteady"]
+                many = ran["failed"] + ran["errors"] - len(unsteady)
+                if many:
+                    say("wrong", "report-tests", line, "the report says that tests pass, and %d of them fail%s on this code: %s" % (
+                        many, "s" if many == 1 else "", ", ".join([name for name in ran["failing"] if name not in unsteady][:3])))
+                else:
+                    say("look", "report-tests", line, "the report says that tests pass; %d of them failed in one run on this code and passed in another: %s" % (
+                        len(unsteady), ", ".join(unsteady[:3])))
             elif ran.get("state") == "current" and ran.get("passed"):
                 stated = _HOW_MANY.search(sentence)
                 stated = int(next(n for n in stated.groups() if n).replace(",", "")) if stated else None
